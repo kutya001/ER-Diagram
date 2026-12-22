@@ -148,6 +148,7 @@ test('Esc закрывает только верхнее окно', async () => 
 for (const width of [1100, 1366, 1920]) {
   test(`верхняя панель помещается на ширине ${width}`, async () => {
     await page.setViewportSize({ width, height: 768 });
+    await page.waitForTimeout(100);
     const out = await page.evaluate(() => [...document.querySelector('#topbar').children]
       .filter((el) => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.id));
     assert.deepEqual(out, []);

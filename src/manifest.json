@@ -87,6 +87,7 @@
     "sql-editor/format.js",
     "sql-editor/integration.js",
     "ui/sidebar-layout.js",
+    "ui/topbar.js",
     "core/pwa.js"
   ],
   "offline": [

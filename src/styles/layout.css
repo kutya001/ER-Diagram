@@ -18,15 +18,15 @@
 #vpPhys{margin-top:10px;width:100%;border:1px solid #ffffff30;background:#ffffff10;color:#e8edf2;border-radius:8px;padding:7px 10px;font:600 12px var(--body);text-align:left}#vpPhys:hover{border-color:var(--acc);color:#fff}
 /* кнопки установки и обновления приложения появляются, только когда есть что предложить */
 #topbar #btnInstall:not(.on),#topbar #btnUpdate:not(.on){display:none}
-@media (max-width:1820px){#btnInstall .tbL,#btnUpdate .tbL{display:none}}
-/* верхняя панель: ничего не уходит за экран */
+/* верхняя панель: ничего не уходит за экран. Ступени f1…f6 включает ui/topbar.js по фактической ширине */
+#topbar.f1 #btnInstall .tbL,#topbar.f1 #btnUpdate .tbL{display:none}
 #topbar{gap:8px;min-width:0}#topbar .btn{flex:none;white-space:nowrap}#topbar .tbSep{flex:none}
-#dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}
-@media (max-width:1680px){.brand em{display:none}#btnPng{display:none}}
-@media (max-width:1560px){#btnPal,#btnRelayout{display:none}#dbMeta{display:none}}
-@media (max-width:1440px){#btnDemo{display:none}.tbL2{display:none}#topbar .tbSep{display:none}}
-@media (max-width:1300px){#btnSqlView .tbL,#btnFit .tbL{display:none}#topbar{gap:6px;padding:0 10px}#topbar .btn{padding-left:9px;padding-right:9px}}
-@media (max-width:1160px){.brand>div:last-child{display:none}#btnEd .tbL,#btnQb .tbL,#btnTbl .tbL{display:none}}
+#dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}#dbBadge .dot{flex:none}
+#topbar.f2 .brand em,#topbar.f2 #btnPng{display:none}
+#topbar.f3 #btnPal,#topbar.f3 #btnRelayout,#topbar.f3 #dbMeta{display:none}
+#topbar.f4 #btnDemo,#topbar.f4 .tbL2,#topbar.f4 .tbSep{display:none}
+#topbar.f5 #btnSqlView .tbL,#topbar.f5 #btnFit .tbL{display:none}#topbar.f5{gap:6px;padding:0 10px}#topbar.f5 .btn{padding-left:9px;padding-right:9px}
+#topbar.f6 .brand>div:last-child,#topbar.f6 #btnEd .tbL,#topbar.f6 #btnQb .tbL,#topbar.f6 #btnTbl .tbL{display:none}
 /* уведомления — в углу, не поверх рабочей области */
 #toasts{left:16px;right:auto;bottom:44px;transform:none;align-items:flex-start;max-width:min(460px,70vw);pointer-events:none}#toasts .toast{pointer-events:auto}
 .firstHint{white-space:normal;line-height:1.45}.firstHint>span{min-width:0}

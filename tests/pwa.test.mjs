@@ -137,13 +137,20 @@ test('legacy/ отдаётся мимо кеша приложения', async ()
 });
 
 test('верхняя панель помещается вместе с кнопками установки и обновления', async () => {
-  for (let width = 1000; width <= 1960; width += 40) {
-    await page.setViewportSize({ width, height: 768 });
-    const out = await page.evaluate(() => {
-      loadData(demoDB());
-      for (const id of ['#btnInstall', '#btnUpdate']) $(id).classList.add('on');
-      return [...$('#topbar').children].filter((el) => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.id);
-    });
-    assert.deepEqual(out, [], `ширина ${width}`);
+  // шрифты у всех разные: проверяем и обычную ширину букв, и заметно большую
+  for (const spacing of ['0', '1px']) {
+    await page.addStyleTag({ content: `#topbar *{letter-spacing:${spacing}!important}` });
+    for (let width = 1000; width <= 2000; width += 40) {
+      await page.setViewportSize({ width, height: 768 });
+      const out = await page.evaluate(async () => {
+        if (!S.db) loadData(demoDB());
+        for (const id of ['#btnInstall', '#btnUpdate']) $(id).classList.add('on');
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        return [...$('#topbar').children].filter((el) => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.id)
+          .concat($('#dbBadge').offsetWidth < 60 ? ['название базы сжато'] : []);
+      });
+      assert.deepEqual(out, [], `ширина ${width}, интервал ${spacing}`);
+    }
+    if (spacing === '0') assert.ok(await page.evaluate(() => $('#btnInstall .tbL').offsetWidth > 0), 'на широком экране подпись видна');
   }
 });
