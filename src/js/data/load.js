@@ -10,13 +10,18 @@ function resetIdxState(){
   if($('#pOut'))$('#pOut').textContent='';if($('#pSql'))$('#pSql').style.display='none';
   QB.D=null;
 }
+/* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
+function fixDump(obj){
+  const meta=obj.meta=obj.meta||{};if(meta.format>=2)return;meta.format=2;
+  const L=obj.tables.flatMap(t=>t.cols||[]).filter(c=>c.len>0&&/^n(var)?char$/i.test(c.y||''));
+  if(!L.some(c=>c.len%2))for(const c of L)c.len/=2}
 function loadData(obj){
   if(typeof obj==='string'){let t=obj.replace(/^\uFEFF/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('В файле не найден JSON');t=t.slice(a,b+1);
     try{obj=JSON.parse(t)}catch(e){obj=JSON.parse(t.replace(/[\r\n]+/g,''))}}
   if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
   const tables=obj.tables||[];
   if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
-  flushAll();/* правки прошлой базы дописываем под её ключом */
+  fixDump(obj);flushAll();/* правки прошлой базы дописываем под её ключом */
   S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
   resetIdxState();
   buildGraph();
@@ -84,7 +89,11 @@ function buildGraph(){
   S.rank=new Int32Array(nodes.length);S.rankArr.forEach((ni,r)=>S.rank[ni]=r);
   // idx map
   S.ixByTable=new Map();S.uqCols=new Set();S.ixFull=false;
-  for(const ix of db.idx||[]){const k=ix.s+'.'+ix.t;(S.ixByTable.get(k)||S.ixByTable.set(k,[]).get(k)).push(ix);const single=!(ix.cols||'').includes(',');if(!ix.pk&&(ix.u===undefined||(ix.u===1&&single)))(ix.cols||'').split(',').forEach(c=>S.uqCols.add(k+'|'+c));if(ix.u!==undefined)S.ixFull=true}
+  for(const ix of db.idx||[]){const k=ix.s+'.'+ix.t;(S.ixByTable.get(k)||S.ixByTable.set(k,[]).get(k)).push(ix);if(ix.u!==undefined)S.ixFull=true}
+  /* уникален сам по себе только столбец из индекса с одним полем; составной индекс этого не гарантирует */
+  if((db.idx||[]).length){const one=new Set();
+    for(const [k,a] of S.ixByTable)for(const ix of a)if(!ix.pk&&ixUniq(ix)&&ix.cols&&!ix.cols.includes(',')){S.uqCols.add(k+'|'+ix.cols);if(!ix.flt)one.add(k+'|'+ix.cols)}
+    for(const n of nodes)for(const c of n.cols)c.uq=one.has(n.key+'|'+c.n)?1:0}
   $('#stN').textContent=fmtN(nodes.length);$('#stE').textContent=fmtN(S.edges.length);
 }
 

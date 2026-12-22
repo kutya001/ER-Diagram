@@ -3,7 +3,7 @@ function demoDB(){
   const C=(i,n,y,o)=>Object.assign({i,n,y},o||{});
   const T=(s,t,rows,kb,cols,d)=>({s,t,y:'U',rows,kb,d,cols});
   return {
-    meta:{server:'DEMO\\SQLEXPRESS',db:'BookstoreDemo',generated:new Date().toISOString(),format:1},
+    meta:{server:'DEMO\\SQLEXPRESS',db:'BookstoreDemo',generated:new Date().toISOString(),format:2},
     schemas:[{n:'dbo'},{n:'hr'},{n:'sales'},{n:'log'}],
     tables:[
       T('dbo','Settings',1,16,[C(1,'Key','nvarchar',{pk:1,len:100}),C(2,'Value','nvarchar',{len:-1}),C(3,'Updated','datetime2',{nul:1})],'Служебные настройки приложения'),

@@ -80,7 +80,7 @@ JSON_QUERY((
   FOR JSON PATH
 )) AS [mods]`:'';
   return `/* ================================================================
-   ERD Studio - сбор метаданных SQL Server (формат v1, read-only)
+   ERD Studio - сбор метаданных SQL Server (формат v2, read-only)
    ВАЖНО: в SSMS включите вывод в файл:
           Query -> Results To -> File  (Ctrl+Shift+F)
    Затем выполните запрос, сохраните результат как .json
@@ -102,11 +102,12 @@ uqc AS (
   SELECT ic.object_id, ic.column_id
   FROM sys.indexes i
   JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id
-  WHERE i.is_unique=1 AND i.is_primary_key=0
+  WHERE i.is_unique=1 AND i.is_primary_key=0 AND i.has_filter=0 AND ic.is_included_column=0
+    AND 1=(SELECT COUNT(*) FROM sys.index_columns k WHERE k.object_id=i.object_id AND k.index_id=i.index_id AND k.is_included_column=0)
 )
 SELECT JSON_QUERY((
   SELECT CAST(SERVERPROPERTY('ServerName') AS NVARCHAR(128)) AS [server],
-         @db AS [db], GETDATE() AS [generated], 1 AS [format]
+         @db AS [db], GETDATE() AS [generated], 2 AS [format]
   FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
 )) AS [meta],
 JSON_QUERY((
@@ -124,7 +125,8 @@ JSON_QUERY((
       SELECT c.column_id AS [i], c.name AS [n], TYPE_NAME(c.user_type_id) AS [y],
         CASE WHEN c.is_nullable=1 THEN 1 END AS [nul],
         CASE WHEN c.is_identity=1 THEN 1 END AS [idn],
-        c.max_length AS [len], c.precision AS [prec], c.scale AS [scale],
+        CASE WHEN c.max_length>0 AND TYPE_NAME(c.system_type_id) IN ('nchar','nvarchar') THEN c.max_length/2 ELSE c.max_length END AS [len],
+        c.precision AS [prec], c.scale AS [scale],
         CASE WHEN k.column_id IS NOT NULL THEN 1 END AS [pk],
         CASE WHEN u.column_id IS NOT NULL THEN 1 END AS [uq],
         dc.definition AS [def],

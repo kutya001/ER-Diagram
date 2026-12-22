@@ -115,7 +115,7 @@ $('#jpQb').onclick=()=>{
   let dst=QB.tabs.find(t=>t.i===tg.t&&t.from===src.id&&(st.fk==='on'?JSON.stringify(t.on)===JSON.stringify(tg.pairs):t.fk===st.fk));
   if(!dst){dst=qbNewTab(tg.t,src.id,st.fk,JP.type);if(st.fk==='on')dst.on=tg.pairs}else dst.type=JP.type;
   for(const c of JP.L)qbPick(src.id,c,true);
-  const ln=new Set(QB.cols.filter(c=>c.t!==dst.id&&c.c!=='*').map(c=>c.c.toLowerCase()));
+  const ln=new Set(QB.cols.filter(c=>qbIsPlain(c)&&c.t!==dst.id).map(c=>c.c.toLowerCase()));/* выражения и подзапросы имени поля не имеют */
   for(const c of JP.R){qbPick(dst.id,c,true);const x=QB.cols.find(q=>q.t===dst.id&&q.c===c);if(x&&!x.as&&ln.has(c.toLowerCase()))x.as=S.nodes[tg.t].t+'_'+c}
   qbSave();qbRender();toast('JOIN добавлен: '+S.nodes[JP.i].t+' ⋈ '+S.nodes[tg.t].t,'ok')};
 $('#jpX').onclick=closeJP;

@@ -66,6 +66,7 @@
     "tables/grid.js",
     "core/main-loop.js",
     "query-builder/model.js",
+    "query-builder/values.js",
     "query-builder/generate.js",
     "query-builder/view.js",
     "query-builder/table-search.js",

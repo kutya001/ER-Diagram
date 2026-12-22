@@ -73,6 +73,12 @@ function qbCondTarget(el,pf){if(pf==='w'){const P=el.closest('[data-p]'),w=P&&qb
   if(pf==='h'){const H=el.closest('[data-h]');return H?QB.having[+H.dataset.h]:null}
   if(pf==='o'){const O=el.closest('[data-ow]');return O&&QB.outer?QB.outer.w[+O.dataset.ow]:null}
   const I=el.closest('[data-i]'),S2=qbSubList(el);return I&&S2?S2.L[+I.dataset.i]:null}
+/* столбец, к которому относится условие: по нему проверяется значение */
+function qbCondCol(el,pf,w){const D=QB.D;
+  if(pf==='w'){const it=D.byId.get(w.t);return it&&qbCol(it.n,w.c)}
+  if(pf==='h'){const c=qbSel(D).find(x=>x.id===w.col);return c&&qbOutType(c,D)}
+  if(pf==='o'){const sel=qbSel(D),k=qbNames(sel,D,true).findIndex(n=>n.name===w.name);return k<0?null:qbOutType(sel[k],D)}
+  const s=qbSubList(el);return s&&s.n?qbCol(s.n,w.c):null}
 $('#qbMidScr').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,R=b.closest('.qc[data-k]'),k=R?+R.dataset.k:-1,J=b.closest('.qj[data-id]'),t=J?qbTab(+J.dataset.id):null,P=b.closest('[data-p]'),D=QB.D;
   if(a==='stog'){if(e.target.closest('button,select,input'))return;const s=b.closest('.qs').dataset.s;QBU.col.has(s)?QBU.col.delete(s):QBU.col.add(s);qbUiSave();qbMidRefresh();return}
@@ -132,7 +138,7 @@ $('#qbMidScr').addEventListener('input',e=>{
   if(a==='as'&&R){QB.cols[+R.dataset.k].as=el.value.trim();qbSave(1);qbOut();return}
   if(a==='expr'&&R){const c=QB.cols[+R.dataset.k];c.e=qbExprParse(el.value,QB.D);const m=R.querySelector('.qcMsg');if(m)m.textContent=c.e.trim()?qbExprCheck(c.e,QB.D):'';qbSave(1);qbOut();return}
   if(a==='wx'){const P=el.closest('[data-p]'),w=qbWAt(P.dataset.p);if(!w)return;w.node.x=qbExprParse(el.value,QB.D);const m=P.querySelector('.qcMsg');if(m)m.textContent=w.node.x.trim()?qbExprCheck(w.node.x,QB.D):'';qbSave(1);qbOut();return}
-  const m=/^(w|ex|sqw|h|o)(v2|v)$/.exec(a);if(m&&el.tagName==='INPUT'){const w=qbCondTarget(el,m[1]);if(!w)return;w[m[2]]=el.value;el.classList.toggle('bad',!el.value.trim());qbSave(1);qbOut()}});
+  const m=/^(w|ex|sqw|h|o)(v2|v)$/.exec(a);if(m&&el.tagName==='INPUT'){const w=qbCondTarget(el,m[1]);if(!w)return;w[m[2]]=el.value;const col=qbCondCol(el,m[1],w),bad=col?qbValMsg(col,w,QB.D):'';el.title=bad;el.classList.toggle('bad',!el.value.trim()||!!bad);qbSave(1);qbOut()}});
 $('#qbMidScr').addEventListener('change',e=>{
   const el=e.target,a=el.dataset.a,R=el.closest('.qc[data-k]'),J=el.closest('.qj[data-id]'),t=J?qbTab(+J.dataset.id):null,D=QB.D;
   if(el.dataset.o==='distinct'){QB.o.distinct=el.checked;qbSave();qbRender();return}

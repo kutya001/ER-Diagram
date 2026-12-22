@@ -34,17 +34,19 @@ function qbBackup(){}
 function qbReset(){QB.tabs=[];QB.cols=[];QB.where=[];QB.having=[];QB.order=[];QB.outer=null;QB.seq=1;QB.name='';QB.o.wg='AND';QB.o.hg='AND'}
 function qbSetState(d){
   qbReset();if(!d)return;const ok=new Set();
-  for(const t of d.tabs||[]){const n=S.nodeByKey.get(t.key);if(!n||(t.from!=null&&!ok.has(t.from)))continue;ok.add(t.id);QB.tabs.push({id:t.id,key:t.key,i:n.i,from:t.from,fk:t.fk,on:Array.isArray(t.on)?t.on:null,type:t.type||'INNER',open:t.open!==false,alias:t.alias||''})}
+  /* в новой выгрузке столбцов могло не стать: такие пары, условия и сортировки убираем, иначе SQL сломается */
+  const pairOk=(t,n,p)=>!!t&&Array.isArray(p)&&!!qbCol(S.nodeByKey.get(t.key),p[0])&&!!qbCol(n,p[1]);
+  for(const t of d.tabs||[]){const n=S.nodeByKey.get(t.key);if(!n||(t.from!=null&&!ok.has(t.from)))continue;ok.add(t.id);QB.tabs.push({id:t.id,key:t.key,i:n.i,from:t.from,fk:t.fk,on:Array.isArray(t.on)?t.on.filter(p=>pairOk(qbTab(t.from),n,p)):null,type:t.type||'INNER',open:t.open!==false,alias:t.alias||''})}
   Object.assign(QB.o,QB_O_DEF,d.o||{});
   QB.seq=Math.max(d.seq||1,...QB.tabs.map(t=>t.id+1),...(d.cols||[]).map(c=>(c.id||0)+1),1);
-  const subOk=x=>x&&ok.has(x.from)&&S.nodeByKey.has(x.key)&&Array.isArray(x.pairs);
+  const subOk=x=>x&&ok.has(x.from)&&S.nodeByKey.has(x.key)&&Array.isArray(x.pairs)&&x.pairs.every(p=>pairOk(qbTab(x.from),S.nodeByKey.get(x.key),p));
   QB.cols=(d.cols||[]).filter(c=>c&&(c.sq?subOk(c.sq):c.e!=null?true:c.c==='*'||(ok.has(c.t)&&qbCol(S.nodeByKey.get(qbTab(c.t).key),c.c)))).map(c=>Object.assign({as:'',agg:''},c,{id:c.id||QB.seq++}));
   let W=d.where||[];
   if(W.some(w=>w&&w.conn==='OR')){const gs=[[]];W.forEach((w,i)=>{if(i>0&&w.conn==='OR')gs.push([]);gs[gs.length-1].push(w)});W=gs.map(g=>g.length>1?{g:'AND',items:g}:g[0]);QB.o.wg='OR'}
   const fixW=a=>(a||[]).map(w=>w&&w.g?{g:w.g==='OR'?'OR':'AND',items:fixW(w.items)}:w).filter(w=>w&&(w.g?w.items.length:w.x!=null?true:w.ex?subOk(w.ex):ok.has(w.t)&&qbCol(S.nodeByKey.get(qbTab(w.t).key),w.c)));
   QB.where=fixW(W);const ids=new Set(QB.cols.map(c=>c.id));
   QB.having=(d.having||[]).filter(h=>h&&ids.has(h.col));
-  QB.order=(d.order||[]).filter(x=>x&&(x.col!=null?ids.has(x.col):ok.has(x.t)));
+  QB.order=(d.order||[]).filter(x=>x&&(x.col!=null?ids.has(x.col):ok.has(x.t)&&qbCol(S.nodeByKey.get(qbTab(x.t).key),x.c)));
   QB.outer=d.outer&&typeof d.outer==='object'?{on:!!d.outer.on,w:Array.isArray(d.outer.w)?d.outer.w:[]}:null;QB.name=d.name||''}
 function qbLoad(){QB.key=qbKey();QB.cf='';$('#qbCF').value='';let d=null;try{d=JSON.parse(localStorage.getItem(QB.key)||'null')}catch(e){}
   qbSetState(d);QBH.u=[];QBH.r=[];QBH.cur=JSON.stringify(qbState());qbHistUI()}
@@ -62,9 +64,11 @@ function qbJoinOpts(A,B){
   else{const x=S.adj[A].find(x=>x.o===B);fks=x?S.edges[x.e].fks:[]}
   for(const f of fks){const ck=f.cs+'.'+f.ct,pk=f.ps+'.'+f.pt;if(ck===a&&pk===b)add(f,'up');if(ck===b&&pk===a)add(f,'down')}
   out.sort((x,y)=>x.virt-y.virt);return out}
+/* в старых выгрузках (без признака u) в списке были только уникальные индексы. Уникальность с фильтром действует не на все строки */
+const ixUniq=ix=>!!ix.pk||ix.u===1||(ix.u===undefined&&!S.ixFull);
 function qbUniq(n,names){
   const set=new Set(names);
-  for(const ix of S.ixByTable.get(n.key)||[]){if((ix.pk||ix.u===1)&&ix.cols){const cs=ix.cols.split(',').map(x=>x.trim());if(cs.length&&cs.every(c=>set.has(c)))return true}}
+  for(const ix of S.ixByTable.get(n.key)||[]){if(ixUniq(ix)&&!ix.flt&&ix.cols){const cs=ix.cols.split(',').map(x=>x.trim());if(cs.length&&cs.every(c=>set.has(c)))return true}}
   const pk=n.cols.filter(c=>c.pk);if(pk.length&&pk.every(c=>set.has(c.n)))return true;
   if(names.length===1){const c=qbCol(n,names[0]);if(c&&(c.uq||(c.pk&&pk.length===1)))return true}
   return false}

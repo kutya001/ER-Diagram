@@ -1324,7 +1324,7 @@ JSON_QUERY((
   FOR JSON PATH
 )) AS [mods]`:'';
   return `/* ================================================================
-   ERD Studio - сбор метаданных SQL Server (формат v1, read-only)
+   ERD Studio - сбор метаданных SQL Server (формат v2, read-only)
    ВАЖНО: в SSMS включите вывод в файл:
           Query -> Results To -> File  (Ctrl+Shift+F)
    Затем выполните запрос, сохраните результат как .json
@@ -1346,11 +1346,12 @@ uqc AS (
   SELECT ic.object_id, ic.column_id
   FROM sys.indexes i
   JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id
-  WHERE i.is_unique=1 AND i.is_primary_key=0
+  WHERE i.is_unique=1 AND i.is_primary_key=0 AND i.has_filter=0 AND ic.is_included_column=0
+    AND 1=(SELECT COUNT(*) FROM sys.index_columns k WHERE k.object_id=i.object_id AND k.index_id=i.index_id AND k.is_included_column=0)
 )
 SELECT JSON_QUERY((
   SELECT CAST(SERVERPROPERTY('ServerName') AS NVARCHAR(128)) AS [server],
-         @db AS [db], GETDATE() AS [generated], 1 AS [format]
+         @db AS [db], GETDATE() AS [generated], 2 AS [format]
   FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
 )) AS [meta],
 JSON_QUERY((
@@ -1368,7 +1369,8 @@ JSON_QUERY((
       SELECT c.column_id AS [i], c.name AS [n], TYPE_NAME(c.user_type_id) AS [y],
         CASE WHEN c.is_nullable=1 THEN 1 END AS [nul],
         CASE WHEN c.is_identity=1 THEN 1 END AS [idn],
-        c.max_length AS [len], c.precision AS [prec], c.scale AS [scale],
+        CASE WHEN c.max_length>0 AND TYPE_NAME(c.system_type_id) IN ('nchar','nvarchar') THEN c.max_length/2 ELSE c.max_length END AS [len],
+        c.precision AS [prec], c.scale AS [scale],
         CASE WHEN k.column_id IS NOT NULL THEN 1 END AS [pk],
         CASE WHEN u.column_id IS NOT NULL THEN 1 END AS [uq],
         dc.definition AS [def],
@@ -1507,7 +1509,7 @@ function demoDB(){
   const C=(i,n,y,o)=>Object.assign({i,n,y},o||{});
   const T=(s,t,rows,kb,cols,d)=>({s,t,y:'U',rows,kb,d,cols});
   return {
-    meta:{server:'DEMO\\SQLEXPRESS',db:'BookstoreDemo',generated:new Date().toISOString(),format:1},
+    meta:{server:'DEMO\\SQLEXPRESS',db:'BookstoreDemo',generated:new Date().toISOString(),format:2},
     schemas:[{n:'dbo'},{n:'hr'},{n:'sales'},{n:'log'}],
     tables:[
       T('dbo','Settings',1,16,[C(1,'Key','nvarchar',{pk:1,len:100}),C(2,'Value','nvarchar',{len:-1}),C(3,'Updated','datetime2',{nul:1})],'Служебные настройки приложения'),
@@ -1556,13 +1558,18 @@ function resetIdxState(){
   if($('#pOut'))$('#pOut').textContent='';if($('#pSql'))$('#pSql').style.display='none';
   QB.D=null;
 }
+/* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
+function fixDump(obj){
+  const meta=obj.meta=obj.meta||{};if(meta.format>=2)return;meta.format=2;
+  const L=obj.tables.flatMap(t=>t.cols||[]).filter(c=>c.len>0&&/^n(var)?char$/i.test(c.y||''));
+  if(!L.some(c=>c.len%2))for(const c of L)c.len/=2}
 function loadData(obj){
   if(typeof obj==='string'){let t=obj.replace(/^\uFEFF/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('В файле не найден JSON');t=t.slice(a,b+1);
     try{obj=JSON.parse(t)}catch(e){obj=JSON.parse(t.replace(/[\r\n]+/g,''))}}
   if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
   const tables=obj.tables||[];
   if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
-  flushAll();/* правки прошлой базы дописываем под её ключом */
+  fixDump(obj);flushAll();/* правки прошлой базы дописываем под её ключом */
   S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
   resetIdxState();
   buildGraph();
@@ -1630,7 +1637,11 @@ function buildGraph(){
   S.rank=new Int32Array(nodes.length);S.rankArr.forEach((ni,r)=>S.rank[ni]=r);
   // idx map
   S.ixByTable=new Map();S.uqCols=new Set();S.ixFull=false;
-  for(const ix of db.idx||[]){const k=ix.s+'.'+ix.t;(S.ixByTable.get(k)||S.ixByTable.set(k,[]).get(k)).push(ix);const single=!(ix.cols||'').includes(',');if(!ix.pk&&(ix.u===undefined||(ix.u===1&&single)))(ix.cols||'').split(',').forEach(c=>S.uqCols.add(k+'|'+c));if(ix.u!==undefined)S.ixFull=true}
+  for(const ix of db.idx||[]){const k=ix.s+'.'+ix.t;(S.ixByTable.get(k)||S.ixByTable.set(k,[]).get(k)).push(ix);if(ix.u!==undefined)S.ixFull=true}
+  /* уникален сам по себе только столбец из индекса с одним полем; составной индекс этого не гарантирует */
+  if((db.idx||[]).length){const one=new Set();
+    for(const [k,a] of S.ixByTable)for(const ix of a)if(!ix.pk&&ixUniq(ix)&&ix.cols&&!ix.cols.includes(',')){S.uqCols.add(k+'|'+ix.cols);if(!ix.flt)one.add(k+'|'+ix.cols)}
+    for(const n of nodes)for(const c of n.cols)c.uq=one.has(n.key+'|'+c.n)?1:0}
   $('#stN').textContent=fmtN(nodes.length);$('#stE').textContent=fmtN(S.edges.length);
 }
 
@@ -3331,17 +3342,19 @@ function qbBackup(){}
 function qbReset(){QB.tabs=[];QB.cols=[];QB.where=[];QB.having=[];QB.order=[];QB.outer=null;QB.seq=1;QB.name='';QB.o.wg='AND';QB.o.hg='AND'}
 function qbSetState(d){
   qbReset();if(!d)return;const ok=new Set();
-  for(const t of d.tabs||[]){const n=S.nodeByKey.get(t.key);if(!n||(t.from!=null&&!ok.has(t.from)))continue;ok.add(t.id);QB.tabs.push({id:t.id,key:t.key,i:n.i,from:t.from,fk:t.fk,on:Array.isArray(t.on)?t.on:null,type:t.type||'INNER',open:t.open!==false,alias:t.alias||''})}
+  /* в новой выгрузке столбцов могло не стать: такие пары, условия и сортировки убираем, иначе SQL сломается */
+  const pairOk=(t,n,p)=>!!t&&Array.isArray(p)&&!!qbCol(S.nodeByKey.get(t.key),p[0])&&!!qbCol(n,p[1]);
+  for(const t of d.tabs||[]){const n=S.nodeByKey.get(t.key);if(!n||(t.from!=null&&!ok.has(t.from)))continue;ok.add(t.id);QB.tabs.push({id:t.id,key:t.key,i:n.i,from:t.from,fk:t.fk,on:Array.isArray(t.on)?t.on.filter(p=>pairOk(qbTab(t.from),n,p)):null,type:t.type||'INNER',open:t.open!==false,alias:t.alias||''})}
   Object.assign(QB.o,QB_O_DEF,d.o||{});
   QB.seq=Math.max(d.seq||1,...QB.tabs.map(t=>t.id+1),...(d.cols||[]).map(c=>(c.id||0)+1),1);
-  const subOk=x=>x&&ok.has(x.from)&&S.nodeByKey.has(x.key)&&Array.isArray(x.pairs);
+  const subOk=x=>x&&ok.has(x.from)&&S.nodeByKey.has(x.key)&&Array.isArray(x.pairs)&&x.pairs.every(p=>pairOk(qbTab(x.from),S.nodeByKey.get(x.key),p));
   QB.cols=(d.cols||[]).filter(c=>c&&(c.sq?subOk(c.sq):c.e!=null?true:c.c==='*'||(ok.has(c.t)&&qbCol(S.nodeByKey.get(qbTab(c.t).key),c.c)))).map(c=>Object.assign({as:'',agg:''},c,{id:c.id||QB.seq++}));
   let W=d.where||[];
   if(W.some(w=>w&&w.conn==='OR')){const gs=[[]];W.forEach((w,i)=>{if(i>0&&w.conn==='OR')gs.push([]);gs[gs.length-1].push(w)});W=gs.map(g=>g.length>1?{g:'AND',items:g}:g[0]);QB.o.wg='OR'}
   const fixW=a=>(a||[]).map(w=>w&&w.g?{g:w.g==='OR'?'OR':'AND',items:fixW(w.items)}:w).filter(w=>w&&(w.g?w.items.length:w.x!=null?true:w.ex?subOk(w.ex):ok.has(w.t)&&qbCol(S.nodeByKey.get(qbTab(w.t).key),w.c)));
   QB.where=fixW(W);const ids=new Set(QB.cols.map(c=>c.id));
   QB.having=(d.having||[]).filter(h=>h&&ids.has(h.col));
-  QB.order=(d.order||[]).filter(x=>x&&(x.col!=null?ids.has(x.col):ok.has(x.t)));
+  QB.order=(d.order||[]).filter(x=>x&&(x.col!=null?ids.has(x.col):ok.has(x.t)&&qbCol(S.nodeByKey.get(qbTab(x.t).key),x.c)));
   QB.outer=d.outer&&typeof d.outer==='object'?{on:!!d.outer.on,w:Array.isArray(d.outer.w)?d.outer.w:[]}:null;QB.name=d.name||''}
 function qbLoad(){QB.key=qbKey();QB.cf='';$('#qbCF').value='';let d=null;try{d=JSON.parse(localStorage.getItem(QB.key)||'null')}catch(e){}
   qbSetState(d);QBH.u=[];QBH.r=[];QBH.cur=JSON.stringify(qbState());qbHistUI()}
@@ -3359,9 +3372,11 @@ function qbJoinOpts(A,B){
   else{const x=S.adj[A].find(x=>x.o===B);fks=x?S.edges[x.e].fks:[]}
   for(const f of fks){const ck=f.cs+'.'+f.ct,pk=f.ps+'.'+f.pt;if(ck===a&&pk===b)add(f,'up');if(ck===b&&pk===a)add(f,'down')}
   out.sort((x,y)=>x.virt-y.virt);return out}
+/* в старых выгрузках (без признака u) в списке были только уникальные индексы. Уникальность с фильтром действует не на все строки */
+const ixUniq=ix=>!!ix.pk||ix.u===1||(ix.u===undefined&&!S.ixFull);
 function qbUniq(n,names){
   const set=new Set(names);
-  for(const ix of S.ixByTable.get(n.key)||[]){if((ix.pk||ix.u===1)&&ix.cols){const cs=ix.cols.split(',').map(x=>x.trim());if(cs.length&&cs.every(c=>set.has(c)))return true}}
+  for(const ix of S.ixByTable.get(n.key)||[]){if(ixUniq(ix)&&!ix.flt&&ix.cols){const cs=ix.cols.split(',').map(x=>x.trim());if(cs.length&&cs.every(c=>set.has(c)))return true}}
   const pk=n.cols.filter(c=>c.pk);if(pk.length&&pk.every(c=>set.has(c.n)))return true;
   if(names.length===1){const c=qbCol(n,names[0]);if(c&&(c.uq||(c.pk&&pk.length===1)))return true}
   return false}
@@ -3461,6 +3476,73 @@ function qbSelf(id,dir){
   for(const c of QB.cols)if(c.t===nt.id&&!c.as)c.as=(dir==='up'?'parent_':'child_')+c.c;qbSave();qbRender()}
 const qbSelfDirs=i=>{const o=qbJoinOpts(i,i);return o.length};
 
+/* ================= значения условий → литералы T-SQL ================= */
+/* типы, где вместе с датой хранится время: «31 января» для них — это весь день */
+const QB_DTIME=/^(datetime|smalldatetime|datetime2|datetimeoffset)$/i;
+/* 2026-01-31, 31.01.2026, 20260131, можно со временем → {y,m,d,t}; иначе null */
+function qbDate(v){
+  const m=/^(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})|(\d{4})(\d{2})(\d{2}))(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2})(\.\d{1,7})?)?)?$/i.exec(String(v).trim());if(!m)return null;
+  const y=+(m[1]||m[6]||m[7]),mo=+(m[2]||m[5]||m[8]),d=+(m[3]||m[4]||m[9]),t=new Date(Date.UTC(y,mo-1,d));
+  if(y<1753||t.getUTCMonth()!==mo-1||t.getUTCDate()!==d||+(m[10]||0)>23||+(m[11]||0)>59||+(m[12]||0)>59)return null;
+  const p=n=>String(n).padStart(2,'0');return {y,m:mo,d,t:m[10]==null?'':p(m[10])+':'+m[11]+':'+(m[12]||'00')+(m[13]||'')}}
+/* для datetime и smalldatetime 'ГГГГ-ММ-ДД' читается по-разному в зависимости от языка входа, поэтому ГГГГММДД */
+function qbDateLit(col,D,addDays){
+  const t=new Date(Date.UTC(D.y,D.m-1,D.d+(addDays||0))),p=n=>String(n).padStart(2,'0'),y=t.getUTCFullYear(),m=p(t.getUTCMonth()+1),d=p(t.getUTCDate());
+  if(D.t)return `'${y}-${m}-${d}T${/^(datetime|smalldatetime)$/i.test(col.y||'')?D.t.replace(/(\.\d{3})\d+$/,'$1'):D.t}'`;
+  return /^(datetime|smalldatetime)$/i.test(col.y||'')?`'${y}${m}${d}'`:`'${y}-${m}-${d}'`}
+const QB_NUM=/^[-+]?(\d+([.,]\d*)?|[.,]\d+)(e[-+]?\d+)?$/i;
+const qbNum=v=>v.replace(/[\s\u00a0\u202f](?=\d{3}(\D|$))/g,'').replace(',','.');
+const qbIsNum=col=>['int','dec','float'].includes(typeCat(col.y));
+/* функции, которые в условии по текстовому полю пишут без кавычек; остальное вида «Visa (Gold)» — обычный текст */
+const QB_STRF=new Set(['SUSER_SNAME','SUSER_NAME','USER_NAME','HOST_NAME','APP_NAME','ORIGINAL_LOGIN','CHAR','NCHAR','STR','SPACE','REVERSE','QUOTENAME','SESSION_CONTEXT']);
+const qbIsVar=v=>/^@{1,2}[\p{L}_][\p{L}\p{N}_]*$/u.test(v),qbIsQuoted=v=>/^N?'(?:[^']|'')*'$/i.test(v);
+function qbIsCode(col,v){
+  if(qbIsNum(col)||typeCat(col.y)==='dt')return /^[A-Za-z_@][\w.@]*\s*\(.*\)(\s*[-+*\/]\s*[\w.@() ,']+)?$/s.test(v);
+  const f=/^([A-Za-z_]\w*)\(.*\)$/s.exec(v);return !!f&&(f[1].toUpperCase() in ED_FNS||QB_STRF.has(f[1].toUpperCase()))}
+function qbLit(col,v,forceStr){
+  const cat=typeCat(col.y);
+  if(!forceStr){
+    if(/^NULL$/i.test(v))return 'NULL';
+    if(qbIsVar(v)||qbIsQuoted(v)||qbIsCode(col,v))return v;
+    if((col.y||'').toLowerCase()==='bit'){if(/^(true|1|да)$/i.test(v))return '1';if(/^(false|0|нет)$/i.test(v))return '0'}
+    if(qbIsNum(col)&&QB_NUM.test(qbNum(v)))return qbNum(v);
+    if(col.y==='?'&&/^[-+]?\d+(\.\d+)?$/.test(v))return v;
+    if(cat==='dt'){const d=qbDate(v);if(d)return qbDateLit(col,d)}}
+  /* N нужен полям nvarchar, а при неизвестном типе — любому тексту не из ASCII: иначе кириллица может стать «????» */
+  const u=/^(nchar|nvarchar|ntext|sysname|xml)$/i.test(col.y||'')||(cat==='other'&&/[^\x00-\x7f]/.test(v));
+  return (u?'N':'')+"'"+v.replace(/'/g,"''")+"'"}
+/* список для IN: запятая внутри кавычек не делит значение */
+function qbSplit(v){const out=[];let i=0;const L=v.length;
+  while(i<L){while(i<L&&/[\s,;]/.test(v[i]))i++;if(i>=L)break;
+    const q=/^N?'(?:[^']|'')*'(?=\s*([,;\n]|$))/i.exec(v.slice(i));
+    if(q){out.push(q[0]);i+=q[0].length;continue}
+    let j=i;while(j<L&&!/[,;\n]/.test(v[j]))j++;out.push(v.slice(i,j).trim());i=j}
+  return out.filter(Boolean)}
+/* шаблон LIKE: %, _ и [ в тексте пользователя — обычные символы */
+function qbLike(col,v,pre,post){if(qbIsVar(v))return (pre?"'%' + ":'')+v+(post?" + '%'":'');
+  return qbLit(col,(pre?'%':'')+v.replace(/[[%_]/g,'[$&]')+(post?'%':''),true)}
+/* даты у полей со временем: границы — целые сутки, без CAST по столбцу, чтобы работал индекс. undefined — правило не подошло */
+function qbDateCond(x,col,w,lit,inOr){
+  if(!QB_DTIME.test(col.y||''))return undefined;
+  const v=(w.v||'').trim(),a=qbDate(v),and=(p,q)=>inOr?`(${p} AND ${q})`:`${p} AND ${q}`,L=(d,n)=>qbDateLit(col,d,n);
+  if(w.op==='BETWEEN'){const b=qbDate((w.v2||'').trim());return v&&b&&!b.t?and(x+' >= '+lit(v),x+' < '+L(b,1)):undefined}
+  if(w.op==='IN'||w.op==='NOT IN'){const D=qbSplit(v).map(qbDate);return D.length&&D.every(d=>d&&!d.t)?`CAST(${x} AS date) ${w.op} (${D.map(d=>L(d)).join(', ')})`:undefined}
+  if(!a||a.t)return undefined;
+  switch(w.op){
+    case '=':return and(x+' >= '+L(a),x+' < '+L(a,1));
+    case '<>':return `(${x} < ${L(a)} OR ${x} >= ${L(a,1)})`;
+    case '>':return x+' >= '+L(a,1);
+    case '<=':return x+' < '+L(a,1)}
+  return undefined}
+/* подходит ли введённое значение типу поля; '' — да */
+function qbValMsg(col,w,D){
+  if(!w||['IS NULL','IS NOT NULL','EMPTY','PRESET','CONTAINS','STARTS','ENDS','LIKE','NOT LIKE'].includes(w.op))return '';
+  const cat=typeCat(col.y),num=qbIsNum(col)&&(col.y||'').toLowerCase()!=='bit',dt=cat==='dt'&&!/^time$/i.test(col.y);if(!num&&!dt)return '';
+  const one=s=>{s=String(s||'').trim();if(!s||/^NULL$/i.test(s)||qbIsVar(s)||qbIsQuoted(s)||qbIsCode(col,s)||(D&&qbRefVal(s,D)))return '';
+    if(num)return QB_NUM.test(qbNum(s))?(cat==='int'&&/[.,]/.test(s)?'«'+s+'» — не целое число':''):'«'+s+'» — не число';
+    return qbDate(s)?'':'«'+s+'» — не дата (нужно 2026-01-31 или 31.01.2026)'};
+  for(const s of w.op==='IN'||w.op==='NOT IN'?qbSplit(w.v||''):w.op==='BETWEEN'?[w.v,w.v2]:[w.v]){const m=one(s);if(m)return m}
+  return ''}
 /* --- вывод производных данных --- */
 const qbWords=s=>s.replace(/(\p{Ll}|\d)(\p{Lu})/gu,'$1_$2').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function qbAlias(n,k,used){
@@ -3491,13 +3573,6 @@ function qbDerive(){
 function qbEst(D){if(!D.list.length)return 0;let e=D.list[0].n.rows||0;
   for(const it of D.list)if(it.card==='1:N'){const ra=Math.max(1,it.j.from.n.rows||0),rb=it.n.rows||0;e*=Math.max(1,rb/ra)}
   return Math.round(e)}
-function qbLit(col,v,forceStr){
-  if(!forceStr){if(/^@\w+$/.test(v)||/^[A-Za-z_]\w*\s*\(.*\)$/.test(v)||/^NULL$/i.test(v)||/^N?'.*'$/s.test(v))return v;
-    const cat=typeCat(col.y);
-    if((col.y||'').toLowerCase()==='bit'){if(/^(true|1|да)$/i.test(v))return '1';if(/^(false|0|нет)$/i.test(v))return '0'}
-    if((cat==='int'||cat==='dec'||cat==='float'||col.y==='?')&&/^[-+]?\d+(\.\d+)?$/.test(v))return v}
-  const u=/^(nchar|nvarchar|ntext|sysname)$/i.test(col.y||'');
-  return (u?'N':'')+"'"+v.replace(/'/g,"''")+"'"}
 const QB_OPS=[['=','равно'],['<>','не равно'],['>','больше'],['>=','больше или равно'],['<','меньше'],['<=','меньше или равно'],['BETWEEN','между'],['PRESET','за период'],
   ['CONTAINS','содержит'],['STARTS','начинается с'],['ENDS','заканчивается на'],['LIKE','по шаблону LIKE'],['NOT LIKE','не по шаблону'],['IN','в списке'],['NOT IN','не в списке'],
   ['IS NULL','пусто (NULL)'],['IS NOT NULL','не пусто (NOT NULL)'],['EMPTY','пустая строка или NULL']];
@@ -3516,17 +3591,18 @@ function qbOpsFor(col){const cat=col?typeCat(col.y):'other',bit=col&&(col.y||'')
 function qbRefVal(v,D){const m=/^([\p{L}_][\p{L}\p{N}_]*)\.(\[[^\]]+\]|[\p{L}_][\p{L}\p{N}_]*)$/u.exec(v);if(!m||!D||!D.al)return null;const it=D.al.get(m[1]);if(!it)return null;
   const col=edColOf(it.n,m[2].replace(/^\[|\]$/g,''));return col?it.a+'.'+qbQ(col.n):null}
 function qbCondX(x,col,w,D,inOr){
-  const v=(w.v||'').trim(),lit=(s,f)=>(!f&&qbRefVal(s,D))||qbLit(col,s,f);
+  const v=(w.v||'').trim(),lit=s=>qbRefVal(s,D)||qbLit(col,s),day=qbDateCond(x,col,w,lit,inOr);if(day!==undefined)return day;
   switch(w.op){
     case 'IS NULL':case 'IS NOT NULL':return x+' '+w.op;
     case 'EMPTY':return '('+x+" IS NULL OR "+x+" = '')";
     case 'PRESET':{const [a,b]=qbPreset(v||'today'),s=x+' >= '+a+' AND '+x+' < '+b;return inOr?'('+s+')':s}
-    case 'IN':case 'NOT IN':{const p=v.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return p.length?x+' '+w.op+' ('+p.map(s=>lit(s)).join(', ')+')':null}
+    case 'IN':case 'NOT IN':{const no=w.op==='NOT IN',p=qbSplit(v).map(lit),nn=p.filter(s=>s!=='NULL'),nul=x+(no?' IS NOT NULL':' IS NULL');if(!p.length)return null;if(!nn.length)return nul;
+      const s=x+' '+w.op+' ('+nn.join(', ')+')';return nn.length===p.length?s:'('+s+(no?' AND ':' OR ')+nul+')'}/* NULL внутри NOT IN обнулил бы весь результат */
     case 'BETWEEN':{const v2=(w.v2||'').trim();return v&&v2?x+' BETWEEN '+lit(v)+' AND '+lit(v2):null}
-    case 'CONTAINS':return v?x+' LIKE '+lit('%'+v+'%',true):null;
-    case 'STARTS':return v?x+' LIKE '+lit(v+'%',true):null;
-    case 'ENDS':return v?x+' LIKE '+lit('%'+v,true):null;
-    default:return v?x+' '+w.op+' '+lit(v):null}}
+    case 'CONTAINS':return v?x+' LIKE '+qbLike(col,v,true,true):null;
+    case 'STARTS':return v?x+' LIKE '+qbLike(col,v,false,true):null;
+    case 'ENDS':return v?x+' LIKE '+qbLike(col,v,true,false):null;
+    default:{if(!v)return null;const s=lit(v);return s==='NULL'&&(w.op==='='||w.op==='<>')?x+(w.op==='='?' IS NULL':' IS NOT NULL'):x+' '+w.op+' '+s}}}
 function qbCond(w,D,inOr){const it=D.byId.get(w.t);if(!it)return null;const col=qbCol(it.n,w.c);if(!col)return null;return qbCondX(it.a+'.'+qbQ(w.c),col,w,D,inOr)}
 /* выражения: внутри хранится {idТаблицы.Колонка}, показывается и вводится как псевдоним.Колонка */
 function qbExprSql(e,D){return String(e||'').replace(/\{(\d+)\.([^}]+)\}/g,(m,t,c)=>{const it=D.byId.get(+t);return it?it.a+'.'+qbQ(c):'NULL /* таблица убрана из запроса */'})}
@@ -3543,31 +3619,46 @@ function qbExprKind(e){let r=qbEK.get(e);if(r!=null)return r;const T=edLex(e).fi
     if(QB_AGGF.has(u)&&T[i+1]&&V(T[i+1])==='('){let d=0,j=i+1;for(;j<T.length;j++){const v=V(T[j]);if(v==='(')d++;else if(v===')'){d--;if(!d)break}}
       if(!(T[j+1]&&T[j+1].t==='id'&&V(T[j+1]).toUpperCase()==='OVER'))agg=true}}
   r=agg?'agg':win?'win':'';if(qbEK.size>500)qbEK.clear();qbEK.set(e,r);return r}
+/* выражение без столбцов ('итог', 1, GETDATE()): в GROUP BY SQL Server его не принимает, да оно там и не нужно */
+const QB_WORDS=new Set(('year yy yyyy quarter qq q month mm m dayofyear dy day dd d week wk ww weekday dw hour hh minute mi n second ss s millisecond ms microsecond mcs nanosecond ns iso_week max '+Object.keys(CAT_BY).join(' ')).split(' '));
+function qbNoCols(e){const x=String(e||'');if(/\{\d+\./.test(x))return false;const T=edLex(x).filter(t=>t.t!=='ws'&&t.t!=='cm'),V=t=>t?x.slice(t.s,t.e):'';
+  return !T.some((t,i)=>t.t==='qid'||(t.t==='id'&&V(T[i+1])!=='('&&!ED_KW.has(V(t).toUpperCase())&&!QB_WORDS.has(V(t).toLowerCase())))}
+/* комментарий до конца строки внутри условия съел бы остаток SQL: превращаем в блочный */
+function qbInline(x){if(!x.includes('--'))return x;return edLex(x).map(t=>{const v=x.slice(t.s,t.e);return t.t==='cm'&&v.startsWith('--')?'/* '+v.slice(2).trim().replace(/\*\//g,'* /')+' */':v}).join('')}
 /* проверка выражения: скобки, кавычки, неизвестные псевдонимы */
-function qbExprCheck(e,D){const s=qbExprShow(e,D),T=edLex(s);if(T.uns!=null)return 'не закрыта кавычка';let d=0;
+function qbExprCheck(e,D){const s=qbExprShow(e,D),T=edLex(s);if(T.uns!=null)return 'не закрыта кавычка';if(T.unc!=null)return 'не закрыт комментарий /*';let d=0;
   for(let i=0;i<T.length;i++){const t=T[i],v=s.slice(t.s,t.e);if(t.t==='op'){if(v==='(')d++;else if(v===')'){d--;if(d<0)return 'лишняя закрывающая скобка'}}
     if(t.t==='id'&&T[i+1]&&s.slice(T[i+1].s,T[i+1].e)==='.'&&T[i+2]&&(T[i+2].t==='id'||T[i+2].t==='qid')&&!(i>0&&s.slice(T[i-1].s,T[i-1].e)==='.')){
       const it=[...D.al].find(([a])=>a.toLowerCase()===v.toLowerCase());if(!it){if(!edIx().sch.has(normS(v)))return 'нет таблицы с псевдонимом «'+v+'» в запросе'}
       else if(!edColOf(it[1].n,edUnq(s.slice(T[i+2].s,T[i+2].e))))return 'в '+it[1].n.t+' нет поля «'+edUnq(s.slice(T[i+2].s,T[i+2].e))+'»'}}
   return d>0?'не закрыта скобка':''}
 /* подзапросы */
+const qbNl=()=>QB.o.nolock?' WITH (NOLOCK)':'';
 function qbSubAl(D,n){return qbAlias(n,0,new Set(D.al.keys()))}
 function qbSubConds(n,al,list){const D2={byId:new Map([[0,{a:al,n}]]),al:new Map()};return (list||[]).map(w=>qbCond(Object.assign({},w,{t:0}),D2,false)).filter(Boolean)}
 function qbExSql(ex,D){const n=S.nodeByKey.get(ex.key),f=D.byId.get(ex.from);if(!n||!f||!ex.pairs.length)return null;const al=qbSubAl(D,n);
-  return (ex.not?'NOT ':'')+'EXISTS (SELECT 1 FROM '+qbTbl(n)+' AS '+al+' WHERE '+ex.pairs.map(p=>al+'.'+qbQ(p[1])+' = '+f.a+'.'+qbQ(p[0])).concat(qbSubConds(n,al,ex.w)).join(' AND ')+')'}
+  return (ex.not?'NOT ':'')+'EXISTS (SELECT 1 FROM '+qbTbl(n)+' AS '+al+qbNl()+' WHERE '+ex.pairs.map(p=>al+'.'+qbQ(p[1])+' = '+f.a+'.'+qbQ(p[0])).concat(qbSubConds(n,al,ex.w)).join(' AND ')+')'}
 function qbSqSql(sq,D){const n=S.nodeByKey.get(sq.key),f=D.byId.get(sq.from);if(!n||!f)return 'NULL';const al=qbSubAl(D,n),c=sq.c&&qbCol(n,sq.c)?al+'.'+qbQ(sq.c):null;
   const wh=' WHERE '+sq.pairs.map(p=>al+'.'+qbQ(p[1])+' = '+f.a+'.'+qbQ(p[0])).concat(qbSubConds(n,al,sq.w)).join(' AND ');
-  if(sq.fn==='TOP1'){const pk=n.cols.find(x=>x.pk)||n.cols[0],oc=sq.o&&qbCol(n,sq.o)?sq.o:pk.n;return '(SELECT TOP 1 '+(c||al+'.'+qbQ(pk.n))+' FROM '+qbTbl(n)+' AS '+al+wh+' ORDER BY '+al+'.'+qbQ(oc)+' DESC)'}
+  if(sq.fn==='TOP1'){const pk=n.cols.find(x=>x.pk)||n.cols[0],oc=sq.o&&qbCol(n,sq.o)?sq.o:pk.n;return '(SELECT TOP 1 '+(c||al+'.'+qbQ(pk.n))+' FROM '+qbTbl(n)+' AS '+al+qbNl()+wh+' ORDER BY '+al+'.'+qbQ(oc)+' DESC)'}
   const fn=sq.fn==='COUNT'||!c?'COUNT(*)':sq.fn==='COUNT DISTINCT'?'COUNT(DISTINCT '+c+')':sq.fn+'('+c+')';
-  return '(SELECT '+fn+' FROM '+qbTbl(n)+' AS '+al+wh+')'}
+  return '(SELECT '+fn+' FROM '+qbTbl(n)+' AS '+al+qbNl()+wh+')'}
 const qbIsStar=c=>c.c==='*'&&c.e==null&&!c.sq;
 const qbIsPlain=c=>c.e==null&&!c.sq&&c.c!=='*';
 const qbIsAgg=c=>!!(qbIsStar(c)||(!c.sq&&c.agg)||(c.e!=null&&qbExprKind(c.e)==='agg'));
+/* столбец, по которому запрос с итогами группируется */
+const qbIsGrp=c=>!qbIsAgg(c)&&!c.sq&&!(c.e!=null&&(qbExprKind(c.e)==='win'||qbNoCols(c.e)));
+/* тип столбца результата: нужен условиям на итоги и внешнему фильтру */
+function qbOutType(c,D){
+  if(qbIsStar(c))return {y:'int'};
+  if(c.sq){const n=S.nodeByKey.get(c.sq.key),x=n&&qbCol(n,c.sq.c);return /^COUNT/.test(c.sq.fn||'COUNT')?{y:'int'}:/^(SUM|AVG)$/.test(c.sq.fn)?{y:'decimal'}:x||{y:'?'}}
+  if(c.e!=null)return /^COUNT/.test(c.agg||'')?{y:'int'}:{y:'?'};
+  const it=D.byId.get(c.t),x=it&&qbCol(it.n,c.c)||{y:'?'};return !c.agg||/^(MIN|MAX)$/.test(c.agg)?x:/^COUNT/.test(c.agg)?{y:'int'}:{y:'decimal'}}
 function qbSel(D){return QB.cols.filter(c=>c.sq?QB.o.sub&&D.byId.has(c.sq.from)&&S.nodeByKey.has(c.sq.key):c.e!=null?c.e.trim()!=='':c.c==='*'||D.byId.has(c.t))}
 function qbExpr(c,D){
   if(qbIsStar(c))return 'COUNT(*)';
   if(c.sq)return qbSqSql(c.sq,D);
-  const x=c.e!=null?qbExprSql(c.e,D).trim():D.byId.get(c.t).a+'.'+qbQ(c.c);
+  const x=c.e!=null?qbInline(qbExprSql(c.e,D).trim()):D.byId.get(c.t).a+'.'+qbQ(c.c);
   return c.agg?(c.agg==='COUNT DISTINCT'?'COUNT(DISTINCT '+x+')':c.agg+'('+x+')'):x}
 function qbOutName(c,D){
   if(c.as)return c.as;
@@ -3585,7 +3676,7 @@ function qbNames(sel,D,uniq){const out=[],seen=new Set();
 function qbWhereSql(items,conn,D,top){const parts=[];
   for(const w of items){let s=null;
     if(w.g){const r=qbWhereSql(w.items,w.g,D,false);if(r)s=r.n>1?'('+r.s+')':r.s}
-    else if(w.x!=null){const x=qbExprSql(w.x,D).trim();if(x)s=/\bOR\b/i.test(x)||(conn==='OR'&&/\bAND\b/i.test(x))?'('+x+')':x}
+    else if(w.x!=null){const x=qbInline(qbExprSql(w.x,D).trim());if(x)s=/\bOR\b/i.test(x)||(conn==='OR'&&/\bAND\b/i.test(x))?'('+x+')':x}
     else if(w.ex){if(QB.o.sub)s=qbExSql(w.ex,D)}
     else s=qbCond(w,D,conn==='OR');
     if(s)parts.push(s)}
@@ -3595,7 +3686,10 @@ function qbUsesTab(id){const tk='{'+id+'.';return QB.cols.some(c=>c.sq?c.sq.from
   (function f(a){return a.some(w=>w.g?f(w.items):w.ex&&w.ex.from===id)})(QB.where)||QB.order.some(o=>o.col==null&&o.t===id)}
 function qbGen(D){
   const o=QB.o;if(!D.list.length)return '-- Добавьте таблицу: поле «＋ добавить таблицу» слева';
-  const sel=qbSel(D),hasAgg=sel.some(qbIsAgg),wrap=!!(o.sub&&QB.outer&&QB.outer.on),names=qbNames(sel,D,wrap),L=[];
+  const wrap=!!(o.sub&&QB.outer&&QB.outer.on);let sel=qbSel(D);
+  /* во внешнем запросе имена обязаны быть уникальными, SELECT * по нескольким таблицам этого не даёт */
+  if(wrap&&!sel.length&&(D.list.length>1||QB.order.length))sel=D.list.flatMap(it=>it.n.cols.map(c=>({t:it.t.id,c:c.n,as:'',agg:''})));
+  const hasAgg=sel.some(qbIsAgg),names=qbNames(sel,D,wrap),L=[];
   L.push('SELECT'+(o.distinct?' DISTINCT':'')+(!wrap&&o.top>0?' TOP '+(o.top|0):''));
   if(!sel.length)L[0]+=' *';
   else{
@@ -3606,15 +3700,15 @@ function qbGen(D){
       return {s,cm:cm.replace(/\s+/g,' ')}});
     const w=Math.min(36,Math.max(...rows.filter(r=>r.cm).map((r,i)=>r.s.length+1),0));
     rows.forEach((r,i)=>{const t=r.s+(i<rows.length-1?',':'');L.push('    '+(o.cmt&&r.cm?t.padEnd(w)+'  -- '+r.cm:t))})}
-  const nl=o.nolock?' WITH (NOLOCK)':'';
+  const nl=qbNl();
   L.push('FROM '+qbTbl(D.list[0].n)+' AS '+D.list[0].a+nl);
   for(const it of D.list.slice(1)){const j=it.j;
     if(!j.opt||!j.opt.pairs.length){L.push('CROSS JOIN '+qbTbl(it.n)+' AS '+it.a+nl+'  -- ⚠ не задано условие соединения');continue}
     L.push((j.type==='INNER'?'INNER JOIN':j.type+' JOIN')+' '+qbTbl(it.n)+' AS '+it.a+nl);
     L.push('    ON '+j.opt.pairs.map(p=>it.a+'.'+qbQ(p[1])+' = '+j.from.a+'.'+qbQ(p[0])).join('\n   AND ')+(j.opt.virt&&!j.opt.manual?'  -- предполагаемая связь (нет FK в БД)':''))}
   const W=qbWhereSql(QB.where,o.wg,D,true);if(W)L.push('WHERE '+W.s);
-  if(hasAgg){const g=sel.filter(c=>!qbIsAgg(c)&&!c.sq&&!(c.e!=null&&qbExprKind(c.e)==='win')).map(c=>qbExpr(c,D));if(g.length)L.push('GROUP BY '+g.join(', '));
-    const hv=QB.having.map(h=>{const c=sel.find(x=>x.id===h.col);return c&&qbIsAgg(c)?qbCondX(qbExpr(c,D),{y:'?'},h,D,o.hg==='OR'):null}).filter(Boolean);
+  if(hasAgg){const g=[...new Set(sel.filter(qbIsGrp).map(c=>qbExpr(c,D)))];if(g.length)L.push('GROUP BY '+g.join(', '));
+    const hv=QB.having.map(h=>{const c=sel.find(x=>x.id===h.col);return c&&qbIsAgg(c)?qbCondX(qbExpr(c,D),qbOutType(c,D),h,D,o.hg==='OR'):null}).filter(Boolean);
     if(hv.length)L.push('HAVING '+hv.join(o.hg==='OR'?'\n    OR ':'\n   AND '))}
   const ord=[],ordOut=[],lost=[];
   for(const x of QB.order){const k=x.col!=null?sel.findIndex(c=>c.id===x.col):sel.findIndex(c=>c.t===x.t&&c.c===x.c&&qbIsPlain(c)),d=x.d==='DESC'?' DESC':'';
@@ -3623,7 +3717,7 @@ function qbGen(D){
     ord.push((agg?qbExpr(agg,D):it.a+'.'+qbQ(x.c))+d);if(k>=0)ordOut.push('q.'+qbQ(names[k].name)+d);else lost.push(it.a+'.'+x.c)}
   if(!wrap){if(ord.length)L.push('ORDER BY '+ord.join(', '));return L.join('\n')+';'}
   /* внешний запрос: фильтр и сортировка по итоговым столбцам */
-  const oc=(QB.outer.w||[]).map(w=>{const k=names.findIndex(n=>n.name===w.name);if(k<0)return null;const c=sel[k],col=qbIsPlain(c)&&!c.agg?qbCol(D.byId.get(c.t).n,c.c):{y:'?'};return qbCondX('q.'+qbQ(w.name),col||{y:'?'},w,D,false)}).filter(Boolean);
+  const oc=(QB.outer.w||[]).map(w=>{const k=names.findIndex(n=>n.name===w.name);if(k<0)return null;return qbCondX('q.'+qbQ(w.name),qbOutType(sel[k],D),w,D,false)}).filter(Boolean);
   const inner=L.join('\n').split('\n').map(l=>'    '+l).join('\n'),top=o.top>0?' TOP '+(o.top|0):'';
   const tail=(oc.length?'\nWHERE '+oc.join('\n  AND '):'')+(ordOut.length?'\nORDER BY '+ordOut.join(', '):'')+(lost.length?'\n-- сортировка по '+lost.join(', ')+' пропущена: этих полей нет в результате':'')+';';
   return o.cte?'WITH q AS (\n'+inner+'\n)\nSELECT'+top+' *\nFROM q'+tail:'SELECT'+top+' *\nFROM (\n'+inner+'\n) AS q'+tail}
@@ -3763,9 +3857,10 @@ function qbCondCtl(w,col,pf){const E=escapeHtml,ops=qbOpsFor(col).slice();if(!op
   if(['IS NULL','IS NOT NULL','EMPTY'].includes(w.op))return h;
   if(w.op==='PRESET')return h+`<select data-a="${pf}v" class="v">${QB_PRE.map(([k,l])=>`<option value="${k}"${(w.v||'today')===k?' selected':''}>${l}</option>`).join('')}</select>`;
   if((col.y||'').toLowerCase()==='bit')return h+`<select data-a="${pf}v" class="v${w.v?'':' bad'}"><option value="">—</option><option value="1"${w.v==='1'?' selected':''}>да (1)</option><option value="0"${w.v==='0'?' selected':''}>нет (0)</option></select>`;
-  const ph=w.op==='IN'||w.op==='NOT IN'?'значения через запятую — можно вставить столбец из Excel':cat==='dt'?'2026-01-31, @дата или GETDATE()':cat==='str'?'текст — кавычки не нужны':'значение, @параметр или поле (ord.Id)';
-  h+=`<input class="v${v.trim()?'':' bad'}" data-a="${pf}v" value="${v}" placeholder="${ph}"${cat==='dt'?' list="qbDLdt"':''} spellcheck="false">`;
-  if(w.op==='BETWEEN')h+=`<span class="m2">и</span><input class="v${(w.v2||'').trim()?'':' bad'}" data-a="${pf}v2" value="${E(w.v2||'')}" placeholder="до"${cat==='dt'?' list="qbDLdt"':''} spellcheck="false">`;
+  const ph=w.op==='IN'||w.op==='NOT IN'?'значения через запятую — можно вставить столбец из Excel':cat==='dt'?'2026-01-31, 31.01.2026 или GETDATE()':cat==='str'?'текст — кавычки не нужны':'значение, @параметр или поле (ord.Id)';
+  const bad=qbValMsg(col,w,QB.D),b2=s=>(s||'').trim()&&!bad?'':' bad';
+  h+=`<input class="v${b2(w.v)}" title="${E(bad)}" data-a="${pf}v" value="${v}" placeholder="${ph}"${cat==='dt'?' list="qbDLdt"':''} spellcheck="false">`;
+  if(w.op==='BETWEEN')h+=`<span class="m2">и</span><input class="v${b2(w.v2)}" title="${E(bad)}" data-a="${pf}v2" value="${E(w.v2||'')}" placeholder="до"${cat==='dt'?' list="qbDLdt"':''} spellcheck="false">`;
   return h}
 function qbSubRows(n,list,pf){return (list||[]).map((w,i)=>{const col=qbCol(n,w.c)||n.cols[0];return `<div class="qbW" data-i="${i}"><span class="qwC">и</span><select class="cv" data-a="${pf}c">${qbColOpts(n,w.c)}</select>${qbCondCtl(w,col,pf)}<button class="qbIc" data-a="${pf}del" title="Удалить условие">✕</button></div>`}).join('')}
 function qbWRow(w,p,D,k,conn){const E=escapeHtml,lead=`<span class="qwC">${k?(conn==='OR'?'или':'и'):''}</span>`;
@@ -3823,11 +3918,11 @@ function qbRenderMid(D){const E=escapeHtml,o=QB.o,M=$('#qbMidScr');
     `<div class="qsA"><button class="miniBtn acc" data-a="wadd">＋ Условие</button><button class="miniBtn" data-a="gadd" title="Скобки: несколько условий, объединённых через И / ИЛИ">＋ Группа ( … )</button><button class="miniBtn" data-a="wxadd" title="Произвольное условие на SQL с функциями">＋ Условие на SQL</button>${o.sub?'<button class="miniBtn" data-a="exnew" title="Оставить строки, у которых есть (или нет) записи в связанной таблице">＋ Есть / нет связанных записей</button>':''}</div>`;
   h+=qbStep('where',3,'Фильтры строк <small>WHERE</small>',nW?nW+' услов.':'нет',b);
   /* 4. группировка и итоги */
-  const grp=sel.filter(c=>!qbIsAgg(c)&&!c.sq&&!(c.e!=null&&qbExprKind(c.e)==='win')),aggs=sel.filter(qbIsAgg);
+  const grp=sel.filter(qbIsGrp),aggs=sel.filter(qbIsAgg);
   if(hasAgg){b=`<div class="qgr"><span class="qjK">Группы</span><div class="pchips" style="padding:0">${grp.map(c=>`<span class="pchip">${E(qbColLabel(c,D))}<span class="px" data-a="cgone" data-id="${c.id}" title="Убрать из запроса">✕</span></span>`).join('')||'<span class="m2">нет — один итог по всем строкам</span>'}<span class="pchip add" data-a="gfield">＋ поле</span></div></div>
       <div class="qgr"><span class="qjK">Итоги</span><div class="pchips" style="padding:0">${aggs.map(c=>`<span class="pchip on">${E(qbColLabel(c,D))}<span class="px" data-a="cgone" data-id="${c.id}" title="Убрать итог">✕</span></span>`).join('')}<span class="pchip add" data-a="gagg">＋ итог</span></div></div>
       <div class="m2" style="margin:2px 0 8px">Строки сворачиваются: одна строка на каждое сочетание значений «Групп», по ней считаются «Итоги».</div>
-      ${QB.having.map((x,k)=>{const c=aggs.find(a=>a.id===x.col)||aggs[0];return `<div class="qbW" data-h="${k}"><span class="qwC">${k?(o.hg==='OR'?'или':'и'):''}</span><select class="cv" data-a="hcol">${aggs.map(a=>`<option value="${a.id}"${a===c?' selected':''}>${E(qbColLabel(a,D))}</option>`).join('')}</select>${qbCondCtl(x,{y:'decimal'},'h')}<button class="qbIc" data-a="hdel" title="Удалить условие">✕</button></div>`}).join('')}
+      ${QB.having.map((x,k)=>{const c=aggs.find(a=>a.id===x.col)||aggs[0];return `<div class="qbW" data-h="${k}"><span class="qwC">${k?(o.hg==='OR'?'или':'и'):''}</span><select class="cv" data-a="hcol">${aggs.map(a=>`<option value="${a.id}"${a===c?' selected':''}>${E(qbColLabel(a,D))}</option>`).join('')}</select>${qbCondCtl(x,c?qbOutType(c,D):{y:'decimal'},'h')}<button class="qbIc" data-a="hdel" title="Удалить условие">✕</button></div>`}).join('')}
       <div class="qsA"><button class="miniBtn" data-a="hadd" title="Оставить только группы, где итог удовлетворяет условию (HAVING)">＋ Условие на итог</button>${QB.having.length>1?`<span class="seg"><button data-a="hconn" data-v="AND" class="${o.hg==='AND'?'on':''}">все</button><button data-a="hconn" data-v="OR" class="${o.hg==='OR'?'on':''}">любое</button></span>`:''}<button class="miniBtn warn" data-a="gclr" style="margin-left:auto" title="Убрать все итоги и вернуться к обычным строкам">убрать итоги</button></div>`}
   else b=`<div class="emptyNote" style="padding:2px 0 8px">Итогов нет — запрос возвращает строки как есть. Добавьте итог, и строки свернутся по остальным столбцам.</div>
       <div class="qsA"><button class="miniBtn" data-a="gagg">＋ Итог (сумма, количество…)</button></div>
@@ -3842,8 +3937,8 @@ function qbRenderMid(D){const E=escapeHtml,o=QB.o,M=$('#qbMidScr');
     <label class="qck" title="Убрать полностью одинаковые строки результата"><input type="checkbox" data-o="distinct"${o.distinct?' checked':''}> Только уникальные строки <small>DISTINCT</small></label>`;
   if(o.sub){const ow=QB.outer&&QB.outer.on,names=qbNames(sel,D,true);
     b+=`<label class="qck" title="Запрос оборачивается в WITH q AS (…), а условие применяется уже к его результату"><input type="checkbox" data-a="outer"${ow?' checked':''}> Фильтр по итоговым столбцам <small>внешний запрос</small></label><div class="m2" style="margin:-2px 0 6px 22px">для условий на вычисляемый столбец, итог или номер строки (ROW_NUMBER)</div>`;
-    if(ow)b+=(QB.outer.w||[]).map((w,k)=>{const ki=names.findIndex(n=>n.name===w.name),c=ki>=0?sel[ki]:null,col=c&&qbIsPlain(c)&&!c.agg?qbCol(D.byId.get(c.t).n,c.c):{y:'?'};
-        return `<div class="qbW" data-ow="${k}"><span class="qwC">${k?'и':''}</span><select class="cv" data-a="owname">${ki<0?`<option selected>${E(w.name)} — нет в результате</option>`:''}${names.map(n=>`<option value="${E(n.name)}"${n.name===w.name?' selected':''}>${E(n.name)}</option>`).join('')}</select>${qbCondCtl(w,col||{y:'?'},'o')}<button class="qbIc" data-a="owdel">✕</button></div>`}).join('')+
+    if(ow)b+=(QB.outer.w||[]).map((w,k)=>{const ki=names.findIndex(n=>n.name===w.name),col=ki>=0&&sel[ki]?qbOutType(sel[ki],D):{y:'?'};
+        return `<div class="qbW" data-ow="${k}"><span class="qwC">${k?'и':''}</span><select class="cv" data-a="owname">${ki<0?`<option selected>${E(w.name)} — нет в результате</option>`:''}${names.map(n=>`<option value="${E(n.name)}"${n.name===w.name?' selected':''}>${E(n.name)}</option>`).join('')}</select>${qbCondCtl(w,col,'o')}<button class="qbIc" data-a="owdel">✕</button></div>`}).join('')+
       `<div class="qsA"><button class="miniBtn" data-a="owadd">＋ Условие на результат</button><span class="m2">оформить как</span><select data-o="cte"><option value="1"${o.cte?' selected':''}>WITH … (CTE)</option><option value="0"${o.cte?'':' selected'}>подзапрос в FROM</option></select></div>`}
   h+=qbStep('limit',6,'Ограничение'+(o.sub?' и внешний запрос':''),(o.top>0?'TOP '+o.top:'все строки')+(o.distinct?' · DISTINCT':'')+(o.sub&&QB.outer&&QB.outer.on?' · внешний фильтр':''),b);
   const d0=new Date(),iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
@@ -3968,15 +4063,15 @@ function qbAdvise(D){
   for(const it of items.slice(1))if(it.t.type==='INNER'&&it.j.from.eff==='LEFT'&&it.j.opt)
     add('warn','INNER JOIN '+it.n.t+' после LEFT JOIN','Таблица-источник ('+E(it.j.from.n.t)+') присоединена через LEFT, а следующий JOIN — INNER: строки, где её нет, будут <b>отброшены</b>, и LEFT фактически превращается в INNER. Сделайте и этот JOIN LEFT (если нужны строки без пары) или осознанно оставьте INNER.',[{l:'Сделать LEFT',f:()=>{it.t.type='LEFT';qbSave();qbRender()}}]);
   /* 7. WHERE по правой стороне LEFT JOIN */
-  const lw=new Map();for(const x of conds)if(x.it.eff==='LEFT'&&x.w.op!=='IS NULL'&&x.it.t.from!=null)(lw.get(x.it.t.id)||lw.set(x.it.t.id,[]).get(x.it.t.id)).push(x);
+  const lw=new Map();for(const x of conds)if(x.it.eff==='LEFT'&&x.w.op!=='IS NULL'&&x.w.op!=='EMPTY'&&x.it.t.from!=null)(lw.get(x.it.t.id)||lw.set(x.it.t.id,[]).get(x.it.t.id)).push(x);
   for(const [id,arr] of lw){const it=D.byId.get(id);
     add('warn','Фильтр WHERE по '+it.n.t+' отменяет LEFT JOIN','Условие '+arr.map(x=>'<code>'+E(x.c)+'</code>').join(', ')+' относится к таблице, присоединённой через LEFT JOIN. Для строк без пары значение NULL → условие ложно → строка отбрасывается, то есть это эквивалент INNER JOIN. Если нужен LEFT — перенесите условие в ON; если нет — явно используйте INNER (оптимизатору проще).',
       [{l:'Сделать INNER',f:()=>{let t=it;while(t&&t.t.from!=null){if(t.t.type==='LEFT'||t.t.type==='FULL')t.t.type='INNER';t=D.byId.get(t.t.from)}qbSave();qbRender()}}])}
   /* 8. SARGability */
   for(const x of conds){const col=qbCol(x.it.n,x.w.c),v=(x.w.v||'').trim(),rows=x.it.n.rows||0,ref=x.it.n.t+'.'+x.w.c;
     if(x.w.op==='CONTAINS'||(x.w.op==='LIKE'&&/^[%_]/.test(v)))add(rows>=10000?'warn':'info','Ведущий символ «%» в LIKE: '+ref,'<code>LIKE \'%…\'</code> не может использовать индекс (Seek невозможен) — читается весь индекс/таблица'+(rows?' (≈'+fmtN(rows)+' строк)':'')+'. Если возможно, ищите по префиксу (<code>начинается с</code>), либо используйте полнотекстовый индекс.');
-    if(col&&x.w.op==='='&&/^datetime|smalldatetime/i.test(col.y||'')&&/^\d{4}-\d{2}-\d{2}$/.test(v))add('info','Равенство даты у datetime-столбца: '+ref,'<code>'+E(x.c)+'</code> сравнит с полуночью и пропустит строки с временем. Используйте полуинтервал: <code>&gt;= \''+E(v)+'\' AND &lt; следующий день</code> (или BETWEEN через оператор в конструкторе) — это же корректно работает с индексом.');
-    if((x.w.op==='IN'||x.w.op==='NOT IN')&&v.split(/[\n,;]+/).filter(s=>s.trim()).length>100)add('info','Длинный список IN ('+x.w.c+')','Список из >100 значений плохо кэшируется и усложняет план. Загрузите значения во временную таблицу / табличный параметр и сделайте JOIN.');
+    const bad=col?qbValMsg(col,x.w,D):'';if(bad)add('err','Значение не подходит полю '+ref,E(bad)+'. Тип поля — <code>'+E(eFmt(col))+'</code>, SQL Server вернёт ошибку преобразования.');
+    if((x.w.op==='IN'||x.w.op==='NOT IN')&&qbSplit(v).length>100)add('info','Длинный список IN ('+x.w.c+')','Список из >100 значений плохо кэшируется и усложняет план. Загрузите значения во временную таблицу / табличный параметр и сделайте JOIN.');
     if(hasIdx&&x.it.n.type!=='V'&&rows>=50000&&x.w.op!=='CONTAINS'&&!(x.w.op==='LIKE'&&/^[%_]/.test(v))&&x.w.op!=='IS NOT NULL'&&cover(x.it.n,[x.w.c])==='none'){
       const sql=qbIdxSql(x.it.n,[x.w.c],inclFor(x.it,[x.w.c]));
       add(rows>=500000?'warn':'info','Фильтр по неиндексированному столбцу: '+ref,'В таблице ≈'+fmtN(rows)+' строк, по <code>'+E(x.w.c)+'</code> нет индекса — условие <code>'+E(x.c)+'</code> выполнится сканированием всей таблицы. Если фильтр часто используется и достаточно избирателен, создайте индекс (в INCLUDE добавлены выбранные столбцы — покрывающий индекс).<br><code>'+E(sql.replace(/\n\s*/g,' '))+'</code>',[{l:'Копировать CREATE INDEX',f:()=>copyTxt(sql)}])}}
@@ -4097,6 +4192,12 @@ function qbCondTarget(el,pf){if(pf==='w'){const P=el.closest('[data-p]'),w=P&&qb
   if(pf==='h'){const H=el.closest('[data-h]');return H?QB.having[+H.dataset.h]:null}
   if(pf==='o'){const O=el.closest('[data-ow]');return O&&QB.outer?QB.outer.w[+O.dataset.ow]:null}
   const I=el.closest('[data-i]'),S2=qbSubList(el);return I&&S2?S2.L[+I.dataset.i]:null}
+/* столбец, к которому относится условие: по нему проверяется значение */
+function qbCondCol(el,pf,w){const D=QB.D;
+  if(pf==='w'){const it=D.byId.get(w.t);return it&&qbCol(it.n,w.c)}
+  if(pf==='h'){const c=qbSel(D).find(x=>x.id===w.col);return c&&qbOutType(c,D)}
+  if(pf==='o'){const sel=qbSel(D),k=qbNames(sel,D,true).findIndex(n=>n.name===w.name);return k<0?null:qbOutType(sel[k],D)}
+  const s=qbSubList(el);return s&&s.n?qbCol(s.n,w.c):null}
 $('#qbMidScr').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,R=b.closest('.qc[data-k]'),k=R?+R.dataset.k:-1,J=b.closest('.qj[data-id]'),t=J?qbTab(+J.dataset.id):null,P=b.closest('[data-p]'),D=QB.D;
   if(a==='stog'){if(e.target.closest('button,select,input'))return;const s=b.closest('.qs').dataset.s;QBU.col.has(s)?QBU.col.delete(s):QBU.col.add(s);qbUiSave();qbMidRefresh();return}
@@ -4156,7 +4257,7 @@ $('#qbMidScr').addEventListener('input',e=>{
   if(a==='as'&&R){QB.cols[+R.dataset.k].as=el.value.trim();qbSave(1);qbOut();return}
   if(a==='expr'&&R){const c=QB.cols[+R.dataset.k];c.e=qbExprParse(el.value,QB.D);const m=R.querySelector('.qcMsg');if(m)m.textContent=c.e.trim()?qbExprCheck(c.e,QB.D):'';qbSave(1);qbOut();return}
   if(a==='wx'){const P=el.closest('[data-p]'),w=qbWAt(P.dataset.p);if(!w)return;w.node.x=qbExprParse(el.value,QB.D);const m=P.querySelector('.qcMsg');if(m)m.textContent=w.node.x.trim()?qbExprCheck(w.node.x,QB.D):'';qbSave(1);qbOut();return}
-  const m=/^(w|ex|sqw|h|o)(v2|v)$/.exec(a);if(m&&el.tagName==='INPUT'){const w=qbCondTarget(el,m[1]);if(!w)return;w[m[2]]=el.value;el.classList.toggle('bad',!el.value.trim());qbSave(1);qbOut()}});
+  const m=/^(w|ex|sqw|h|o)(v2|v)$/.exec(a);if(m&&el.tagName==='INPUT'){const w=qbCondTarget(el,m[1]);if(!w)return;w[m[2]]=el.value;const col=qbCondCol(el,m[1],w),bad=col?qbValMsg(col,w,QB.D):'';el.title=bad;el.classList.toggle('bad',!el.value.trim()||!!bad);qbSave(1);qbOut()}});
 $('#qbMidScr').addEventListener('change',e=>{
   const el=e.target,a=el.dataset.a,R=el.closest('.qc[data-k]'),J=el.closest('.qj[data-id]'),t=J?qbTab(+J.dataset.id):null,D=QB.D;
   if(el.dataset.o==='distinct'){QB.o.distinct=el.checked;qbSave();qbRender();return}
@@ -4964,7 +5065,7 @@ $('#jpQb').onclick=()=>{
   let dst=QB.tabs.find(t=>t.i===tg.t&&t.from===src.id&&(st.fk==='on'?JSON.stringify(t.on)===JSON.stringify(tg.pairs):t.fk===st.fk));
   if(!dst){dst=qbNewTab(tg.t,src.id,st.fk,JP.type);if(st.fk==='on')dst.on=tg.pairs}else dst.type=JP.type;
   for(const c of JP.L)qbPick(src.id,c,true);
-  const ln=new Set(QB.cols.filter(c=>c.t!==dst.id&&c.c!=='*').map(c=>c.c.toLowerCase()));
+  const ln=new Set(QB.cols.filter(c=>qbIsPlain(c)&&c.t!==dst.id).map(c=>c.c.toLowerCase()));/* выражения и подзапросы имени поля не имеют */
   for(const c of JP.R){qbPick(dst.id,c,true);const x=QB.cols.find(q=>q.t===dst.id&&q.c===c);if(x&&!x.as&&ln.has(c.toLowerCase()))x.as=S.nodes[tg.t].t+'_'+c}
   qbSave();qbRender();toast('JOIN добавлен: '+S.nodes[JP.i].t+' ⋈ '+S.nodes[tg.t].t,'ok')};
 $('#jpX').onclick=closeJP;
