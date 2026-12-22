@@ -30,6 +30,7 @@
   ],
   "scripts": [
     "core/helpers.js",
+    "core/storage.js",
     "core/colors.js",
     "data/export-sql.js",
     "core/state.js",
@@ -59,6 +60,7 @@
     "ui/worksets-docs.js",
     "graph/erd-export.js",
     "core/undo.js",
+    "core/notes.js",
     "ui/palette.js",
     "data/demo-extra.js",
     "tables/grid.js",

@@ -41,10 +41,16 @@ function edSegRange(g){const A=SE.ana,T=A.T;let a=g.t0,b=Math.min(g.t1,T.length)
   if(a>b)return null;const e=g.t1<T.length&&A.text.slice(T[g.t1].s,T[g.t1].e)===';'?T[g.t1].e:T[b].e;return [T[a].s,e]}
 
 /* ---------- правка (через execCommand — работает родной Ctrl+Z) ---------- */
-function edReplace(a,b,txt,selA,selB){SE.prog=true;if(document.activeElement!==edTa)edTa.focus({preventScroll:true});edTa.setSelectionRange(a,b);let ok=false;
-  try{ok=txt===''?(a<b?document.execCommand('delete',false):true):document.execCommand('insertText',false,txt)}catch(e){}
-  if(!ok){edTa.setRangeText(txt,a,b,'end');edOnInput({})}
-  SE.prog=false;const p=selA!=null?selA:a+txt.length;edTa.setSelectionRange(p,selB!=null?selB:p);edCaretUI(true)}
+/* insertText создаёт отдельную правку на каждую строку: тысяча строк — это секунды. insertHTML вставляет текст одним куском,
+   поэтому берём его для больших вставок; результат сверяем. Перерисовка — одна, в конце */
+function edReplace(a,b,txt,selA,selB){SE.prog=true;if(document.activeElement!==edTa)edTa.focus({preventScroll:true});
+  const s=edTa.value,want=s.slice(0,a)+txt+s.slice(b),cmd=(c,v)=>{edTa.setSelectionRange(a,b);try{return document.execCommand(c,false,v)&&edTa.value===want}catch(e){return false}};
+  if(want!==s){
+    let ok=txt===''?cmd('delete'):false;
+    if(!ok&&txt.split('\n',30).length===30){ok=cmd('insertHTML',escapeHtml(txt));if(!ok&&edTa.value!==s)document.execCommand('undo')}
+    if(!ok&&edTa.value===s)ok=cmd('insertText',txt);
+    if(!ok)edTa.value=want}
+  SE.prog=false;edRender();edSave();const p=selA!=null?selA:a+txt.length;edTa.setSelectionRange(p,selB!=null?selB:p);edCaretUI(true)}
 function edInsert(txt,caretAt){const a=edTa.selectionStart,b=edTa.selectionEnd;const ci=txt.indexOf('\u0001');if(ci>=0)txt=txt.replace('\u0001','');edReplace(a,b,txt,ci>=0?a+ci:null)}
 const edLineInd=off=>{const s=edTa.value,ls=s.lastIndexOf('\n',off-1)+1;return /^[ \t]*/.exec(s.slice(ls))[0]};
 function edIndentText(txt,ind){return ind?txt.replace(/\n/g,'\n'+ind):txt}

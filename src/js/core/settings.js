@@ -1,8 +1,10 @@
 /* ================= settings cache ================= */
 const DEF_SET={lab:'name',scope:'nd',eOrtho:false,vm:'graph',mode:'schema',sizeBy:'rows',lbl:true,arr:false,iso:false,nb:'all',eLay:'LR',eCols:14,flt:null,local:null,hs:[]};
-let ssT;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(()=>{try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
+let ssT=0;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(setWrite,250)}
+const setFlush=()=>{if(ssT)setWrite()};
+function setWrite(){clearTimeout(ssT);ssT=0;try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
   lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),iso:S.hideIso,nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope,flt:S.flt,hs:[...S.hiddenSch],
-  local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}},250)}
+  local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}}
 ['click','change','input'].forEach(ev=>document.addEventListener(ev,saveSet,true));
 function applySet(d){
   if(!d)return;setTimeout(()=>{if(typeof viewBtnTxt==='function')viewBtnTxt()},0);

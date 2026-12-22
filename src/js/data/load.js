@@ -16,13 +16,12 @@ function loadData(obj){
   if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
   const tables=obj.tables||[];
   if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
+  flushAll();/* правки прошлой базы дописываем под её ключом */
   S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
-  try{S.notes=JSON.parse(localStorage.getItem(S.noteKey)||'{"tables":{},"cols":{}}')}catch(e){S.notes={tables:{},cols:{}}}
-  S.notes.tables=S.notes.tables||{};S.notes.cols=S.notes.cols||{};S.notes.cstar=S.notes.cstar||{};S.notes.rel=S.notes.rel||{};refreshNoted();
-  S.hiddenNodes=new Set(S.notes.hidden||[]);S.notes.virt=S.notes.virt||[];S.notes.rej=S.notes.rej||{};resyncVirt(true);undoInit();buildMods();
+  notesLoad();refreshNoted();resyncVirt(true);undoInit();buildMods();
   S.hiddenSch.clear();S.search='';S.matchSet=null;$('#q').value='';
   showScreen('graph');vmUI();
   $('#dbBadge').style.display='flex';

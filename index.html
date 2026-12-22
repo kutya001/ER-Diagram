@@ -89,7 +89,7 @@ input,select,textarea{font:inherit;color:inherit}
 #dbBadge b{color:#fff}
 #dbBadge span{color:#8fa1b3}
 #saveFlash{color:#7fe0a7;font-size:11px;font-family:var(--mono);opacity:0;transition:opacity .3s}
-#saveFlash.show{opacity:1}
+#saveFlash.show{opacity:1}#saveFlash.bad{color:#ff9b85;font-weight:700}
 
 /* ===== screens ===== */
 .screen{display:none;height:calc(100vh - 56px)}
@@ -1214,9 +1214,19 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const fmtN=n=>(n==null?0:n).toLocaleString('ru-RU');
 const compact=n=>{n=n||0;if(n>=1e9)return (n/1e9).toFixed(1).replace('.0','')+'B';if(n>=1e6)return (n/1e6).toFixed(1).replace('.0','')+'M';if(n>=1e3)return (n/1e3).toFixed(n<1e4?1:0).replace('.0','')+'K';return String(n)};
 const fmtKb=kb=>kb>=1048576?(kb/1048576).toFixed(1)+' ГБ':kb>=1024?(kb/1024).toFixed(1)+' МБ':kb+' КБ';
-function toast(msg,cls){const t=document.createElement('div');t.className='toast '+(cls||'');t.innerHTML='<span class="ic">'+(cls==='err'?'✕':cls==='ok'?'✓':'◈')+'</span>'+msg;$('#toasts').appendChild(t);while($('#toasts').children.length>3)$('#toasts').firstChild.remove();setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320)},cls==='err'?4500:2800)}
+function toast(msg,cls){const t=document.createElement('div');t.className='toast '+(cls||'');const ic=document.createElement('span');ic.className='ic';ic.textContent=cls==='err'?'✕':cls==='ok'?'✓':'◈';t.append(ic,String(msg));$('#toasts').appendChild(t);while($('#toasts').children.length>3)$('#toasts').firstChild.remove();setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320)},cls==='err'?4500:2800)}
 function download(name,text,mime){const b=new Blob([text],{type:mime||'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
+/* ================= хранилище браузера ================= */
+/* true — записано. При переполнении предупреждаем, но не чаще раза в 20 секунд */
+let lsFailT=0;
+function lsSave(k,v){
+  try{localStorage.setItem(k,v);return true}
+  catch(e){const now=Date.now();
+    if(now-lsFailT>20000){lsFailT=now;toast('Не сохранено: память браузера переполнена или недоступна. Выгрузите заметки в файл: меню «⋯» → «Выгрузить заметки»','err')}
+    return false}}
+const lsRead=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const jsonOr=(s,d)=>{try{const v=JSON.parse(s);return v==null?d:v}catch(e){return d}};
 /* ================= colors ================= */
 const SCHEMA_PAL=['#e0452c','#0f8b8d','#d9a514','#3f6fd8','#7a4fd0','#2a9d4e','#c8316e','#a8651a','#0f7fa8','#6b7f1e','#8a5a44','#3d4fb0','#b0483f','#128577','#946b00','#5e5a87'];
 function schemaColor(i){if(i<SCHEMA_PAL.length)return SCHEMA_PAL[i];const h=(i*137.508)%360;return `hsl(${h.toFixed(0)} 58% ${(44+(i%3)*5)}%)`}
@@ -1552,13 +1562,12 @@ function loadData(obj){
   if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
   const tables=obj.tables||[];
   if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
+  flushAll();/* правки прошлой базы дописываем под её ключом */
   S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
-  try{S.notes=JSON.parse(localStorage.getItem(S.noteKey)||'{"tables":{},"cols":{}}')}catch(e){S.notes={tables:{},cols:{}}}
-  S.notes.tables=S.notes.tables||{};S.notes.cols=S.notes.cols||{};S.notes.cstar=S.notes.cstar||{};S.notes.rel=S.notes.rel||{};refreshNoted();
-  S.hiddenNodes=new Set(S.notes.hidden||[]);S.notes.virt=S.notes.virt||[];S.notes.rej=S.notes.rej||{};resyncVirt(true);undoInit();buildMods();
+  notesLoad();refreshNoted();resyncVirt(true);undoInit();buildMods();
   S.hiddenSch.clear();S.search='';S.matchSet=null;$('#q').value='';
   showScreen('graph');vmUI();
   $('#dbBadge').style.display='flex';
@@ -2049,16 +2058,6 @@ $('#nbSel').onchange=e=>{S.nbMode=e.target.value;computeNb();refreshTableList();
 $('#btnHideNode').onclick=()=>{if(S.sel<0)return;const k=S.nodes[S.sel].key;S.hiddenNodes.add(k);saveNotes();computeVis();selectNode(-1,false)};
 $('#tblColor').oninput=e=>{if(S.sel<0)return;tnote(S.nodes[S.sel].key).c=e.target.value;saveNotes();S.needDraw=true;mmDirty=true};
 
-function tnote(key){let t=S.notes.tables[key];if(!t){t={};S.notes.tables[key]=t}return t}
-let saveTimer=null;
-function saveNotes(){
-  refreshNoted();undoPush();clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{
-    S.notes.hidden=[...S.hiddenNodes];
-    try{localStorage.setItem(S.noteKey,JSON.stringify(S.notes))}catch(e){}
-    const f=$('#saveFlash');f.classList.add('show');setTimeout(()=>f.classList.remove('show'),1200);
-  },350);
-}
 let colVL=null;
 function renderInsp(){
   const n=S.nodes[S.sel];if(!n)return;
@@ -2652,9 +2651,11 @@ $('#phBox').addEventListener('click',e=>{const t=e.target,id=t.id;
     else if(c.dataset.u!=null){phLoad(getUP()[c.dataset.u]);S.ph.preset=c.dataset.u;buildPhys();phSync()}}});
 /* ================= settings cache ================= */
 const DEF_SET={lab:'name',scope:'nd',eOrtho:false,vm:'graph',mode:'schema',sizeBy:'rows',lbl:true,arr:false,iso:false,nb:'all',eLay:'LR',eCols:14,flt:null,local:null,hs:[]};
-let ssT;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(()=>{try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
+let ssT=0;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(setWrite,250)}
+const setFlush=()=>{if(ssT)setWrite()};
+function setWrite(){clearTimeout(ssT);ssT=0;try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
   lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),iso:S.hideIso,nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope,flt:S.flt,hs:[...S.hiddenSch],
-  local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}},250)}
+  local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}}
 ['click','change','input'].forEach(ev=>document.addEventListener(ev,saveSet,true));
 function applySet(d){
   if(!d)return;setTimeout(()=>{if(typeof viewBtnTxt==='function')viewBtnTxt()},0);
@@ -2840,9 +2841,9 @@ $('#wsSave').onclick=()=>{const name=$('#wsName').value.trim();if(!name)return t
   const man={};for(const [i,p] of S.eMan)man[S.nodes[i].key]=p;const L=S.local;
   const w={name,vm:S.vm,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,eKeys:S.eList.map(i=>S.nodes[i].key),eMan:man,col:[...S.eCol].map(i=>S.nodes[i].key),
     local:L&&S.nodes[L.root]?{k:S.nodes[L.root].key,d:L.depth,r:L.dir,label:L.label,keys:L.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null};
-  const a=wsGet().filter(x=>x.name!==name);a.push(w);try{localStorage.setItem(wsKey(),JSON.stringify(a))}catch(e){}wsRender();toast('Набор сохранён','ok')};
+  const a=wsGet().filter(x=>x.name!==name);a.push(w);if(!lsSave(wsKey(),JSON.stringify(a)))return;wsRender();toast('Набор сохранён','ok')};
 $('#wsList').addEventListener('click',e=>{
-  const d=e.target.dataset.wd;if(d){try{localStorage.setItem(wsKey(),JSON.stringify(wsGet().filter(x=>x.name!==d)))}catch(x){}wsRender();return}
+  const d=e.target.dataset.wd;if(d){lsSave(wsKey(),JSON.stringify(wsGet().filter(x=>x.name!==d)));wsRender();return}
   const nm=e.target.closest('[data-w]');if(!nm)return;const w=wsGet().find(x=>x.name===nm.dataset.w);if(!w)return;
   S.eLay=w.eLay||'LR';S.eCols=w.eCols==null?14:w.eCols;S.eOrtho=!!w.eOrtho;$('#eLay').value=S.eLay;$('#eCols').value=S.eCols;$('#eLine').value=S.eOrtho?1:0;
   const L=w.local;
@@ -2918,10 +2919,58 @@ const UND={u:[],r:[],last:'',t:0};
 function undoInit(){UND.u=[];UND.r=[];UND.last=JSON.stringify(S.notes)}
 function undoPush(){S.notes.hidden=[...S.hiddenNodes];const cur=JSON.stringify(S.notes);if(cur===UND.last)return;const now=Date.now();
   if(now-UND.t>900||!UND.u.length){UND.u.push(UND.last);if(UND.u.length>100)UND.u.shift()}UND.t=now;UND.last=cur;UND.r=[]}
-function applyNotes(js){S.notes=JSON.parse(js);for(const k of ['tables','cols','cstar','rel','rej','mods'])S.notes[k]=S.notes[k]||{};S.notes.virt=S.notes.virt||[];S.hiddenNodes=new Set(S.notes.hidden||[]);UND.last=js;UND.t=0;
-  try{localStorage.setItem(S.noteKey,js)}catch(e){}refreshNoted();resyncVirt();computeVis();tagRender();S.needDraw=true}
+function applyNotes(js){S.notes=notesFix(JSON.parse(js));S.hiddenNodes=new Set(S.notes.hidden);UND.last=js;UND.t=0;notesWrite();refreshNoted();resyncVirt();computeVis();tagRender();S.needDraw=true}
 function undo(){if(!UND.u.length)return toast('Нечего отменять');UND.r.push(UND.last);applyNotes(UND.u.pop());toast('Отменено','ok')}
 function redo(){if(!UND.r.length)return toast('Нечего повторять');UND.u.push(UND.last);applyNotes(UND.r.pop());toast('Повторено','ok')}
+/* ================= заметки: запись и объединение правок из разных окон ================= */
+const NOTE_MAPS=['tables','cols','cstar','rel','rej','mods'];
+let saveTimer=0,noteRaw=null;/* noteRaw — последнее состояние, одинаковое у нас и в хранилище */
+function notesFix(n){
+  if(!n||typeof n!=='object'||Array.isArray(n))n={};
+  for(const k of NOTE_MAPS)if(!n[k]||typeof n[k]!=='object')n[k]={};
+  for(const k of ['virt','hidden'])if(!Array.isArray(n[k]))n[k]=[];
+  return n}
+function notesLoad(){noteRaw=lsRead(S.noteKey);S.notes=notesFix(jsonOr(noteRaw,null));S.hiddenNodes=new Set(S.notes.hidden)}
+function tnote(key){let t=S.notes.tables[key];if(!t){t={};S.notes.tables[key]=t}return t}
+function saveNotes(){refreshNoted();undoPush();clearTimeout(saveTimer);saveTimer=setTimeout(notesWrite,350)}
+/* дописать отложенное: при закрытии вкладки, сворачивании и перед загрузкой другой базы */
+function notesFlush(){if(saveTimer)notesWrite()}
+function notesWrite(){
+  clearTimeout(saveTimer);saveTimer=0;S.notes.hidden=[...S.hiddenNodes];notesPull();
+  const js=JSON.stringify(S.notes),ok=lsSave(S.noteKey,js);if(ok)noteRaw=js;
+  const f=$('#saveFlash');f.textContent=ok?'✓ сохранено':'✕ не сохранено';f.classList.toggle('bad',!ok);f.classList.add('show');setTimeout(()=>f.classList.remove('show'),ok?1200:5000);
+  return ok}
+/* другое окно записало свои заметки: берём чужие правки, свои не теряем (сравнение с общим состоянием noteRaw) */
+function notesPull(){
+  const raw=lsRead(S.noteKey);if(raw==null||raw===noteRaw)return;
+  S.notes.hidden=[...S.hiddenNodes];const virt=JSON.stringify(S.notes.virt);
+  const changed=notesMerge(notesFix(jsonOr(noteRaw,null)),S.notes,notesFix(jsonOr(raw,null)));noteRaw=raw;if(!changed)return;
+  S.hiddenNodes=new Set(S.notes.hidden);undoInit();notesRefresh(JSON.stringify(S.notes.virt)!==virt)}
+function notesMerge(base,mine,theirs){
+  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),put=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=v};let ch=false;
+  for(const m of NOTE_MAPS)for(const k of new Set([...Object.keys(base[m]),...Object.keys(theirs[m])])){
+    const b=base[m][k],t=theirs[m][k],cur=mine[m][k];if(eq(b,t))continue;
+    if(eq(cur,b)){put(mine[m],k,t);ch=true}
+    else if(cur&&t&&typeof cur==='object'&&typeof t==='object'){/* одну таблицу правили в двух окнах — объединяем по полям */
+      const B=b||{};for(const f of new Set([...Object.keys(B),...Object.keys(t)]))if(!eq(B[f],t[f])&&eq(cur[f],B[f])){put(cur,f,t[f]);ch=true}}}
+  const list=(m,key)=>{const set=a=>new Set(a.map(key)),B=set(base[m]),M=set(mine[m]),T=set(theirs[m]);
+    for(const x of theirs[m])if(!B.has(key(x))&&!M.has(key(x))){mine[m].push(x);ch=true}
+    const left=mine[m].filter(x=>!B.has(key(x))||T.has(key(x)));if(left.length!==mine[m].length){mine[m]=left;ch=true}};
+  list('virt',vKey);list('hidden',x=>x);
+  return ch}
+/* показать изменённые заметки; поле, в котором сейчас печатают, не трогаем до выхода из карточки */
+let inspStale=false;
+function notesRefresh(virtToo){
+  refreshNoted();if(virtToo)resyncVirt();else computeVis();tagRender();tblListRefreshSel();
+  if(S.sel>=0){if($('#insp').contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))inspStale=true;else renderInsp()}
+  if($('#tblDlg').classList.contains('on')&&!$('#tblDlg').contains(document.activeElement))tdPaint();
+  S.needDraw=true}
+$('#insp').addEventListener('focusout',()=>setTimeout(()=>{if(inspStale&&!$('#insp').contains(document.activeElement)){inspStale=false;if(S.sel>=0)renderInsp()}},0));
+/* ---- всё отложенное сразу ---- */
+function flushAll(){if(S.db){notesFlush();setFlush()}if(SE.saveT)edSaveNow()}
+addEventListener('pagehide',flushAll);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll()});
+addEventListener('storage',e=>{if(e.newValue==null)return;if(S.db&&e.key===S.noteKey)notesPull();else if(e.key==='erdq.sqled')edPull()});
 /* ---- палитра команд ---- */
 const palEl=$('#pal'),palQ=$('#palQ'),palL=$('#palL');let palItems=[],palSel=0;
 const palActions=()=>[
@@ -3273,11 +3322,11 @@ const qbIsOpen=()=>$('#qbDlg').classList.contains('on');
 const QB_O_DEF={top:100,distinct:false,alias:'short',cmt:true,nolock:false,sch:true,brk:true,qn:false,wg:'AND',hg:'AND',sub:false,cte:true};
 const QBH={u:[],r:[],cur:null,t:0};
 function qbState(){return {tabs:QB.tabs.map(t=>({id:t.id,key:t.key,from:t.from,fk:t.fk,on:t.on||null,type:t.type,open:t.open,alias:t.alias||''})),cols:QB.cols,where:QB.where,having:QB.having,order:QB.order,outer:QB.outer,o:QB.o,seq:QB.seq,cf:QB.cf,name:QB.name||''}}
-function qbSave(soft){const js=JSON.stringify(qbState());try{localStorage.setItem(qbKey(),js)}catch(e){}
+function qbSave(soft){const js=JSON.stringify(qbState());lsSave(qbKey(),js);
   if(js!==QBH.cur){const now=Date.now();if(QBH.cur!=null&&!(soft&&QBH.soft&&now-QBH.t<1500)){QBH.u.push(QBH.cur);if(QBH.u.length>80)QBH.u.shift()}QBH.t=now;QBH.soft=!!soft;QBH.cur=js;QBH.r=[];qbHistUI()}}
 function qbHistUI(){const u=$('#qbUndo'),r=$('#qbRedo');if(u){u.disabled=!QBH.u.length;r.disabled=!QBH.r.length}}
 function qbHistGo(redo){const from=redo?QBH.r:QBH.u,to=redo?QBH.u:QBH.r;if(!from.length)return toast(redo?'Нечего повторять':'Нечего отменять');
-  to.push(QBH.cur);QBH.cur=from.pop();QBH.t=0;qbSetState(JSON.parse(QBH.cur));try{localStorage.setItem(qbKey(),QBH.cur)}catch(e){}qbHistUI();qbPopHide();qbRender()}
+  to.push(QBH.cur);QBH.cur=from.pop();QBH.t=0;qbSetState(JSON.parse(QBH.cur));lsSave(qbKey(),QBH.cur);qbHistUI();qbPopHide();qbRender()}
 function qbBackup(){}
 function qbReset(){QB.tabs=[];QB.cols=[];QB.where=[];QB.having=[];QB.order=[];QB.outer=null;QB.seq=1;QB.name='';QB.o.wg='AND';QB.o.hg='AND'}
 function qbSetState(d){
@@ -3298,7 +3347,7 @@ function qbLoad(){QB.key=qbKey();QB.cf='';$('#qbCF').value='';let d=null;try{d=J
   qbSetState(d);QBH.u=[];QBH.r=[];QBH.cur=JSON.stringify(qbState());qbHistUI()}
 const qbSavedKey=()=>qbKey()+'.saved';
 function qbSavedList(){try{const a=JSON.parse(localStorage.getItem(qbSavedKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
-function qbSavedPut(a){try{localStorage.setItem(qbSavedKey(),JSON.stringify(a))}catch(e){toast('Не удалось сохранить: переполнено хранилище браузера','err')}}
+const qbSavedPut=a=>lsSave(qbSavedKey(),JSON.stringify(a));
 function qbFixIdx(){QB.tabs=QB.tabs.filter(t=>S.nodeByKey.has(t.key));for(const t of QB.tabs)t.i=S.nodeByKey.get(t.key).i}
 
 /* --- связи --- */
@@ -3670,9 +3719,9 @@ qbPopEl.addEventListener('click',e=>{const f=e.target.closest('.qfp'),b=e.target
   if(f&&f.dataset.fn!=null){const tpl=f.dataset.fn;qbPopHide();qbInsExpr(tpl);return}
   if(!b)return;const a=b.dataset.a;
   if(a==='svadd'){const nm=$('#qbSvName').value.trim();if(!nm)return toast('Введите название запроса','err');if(!QB.tabs.length)return toast('Запрос пуст — сохранять нечего','err');
-    QB.name=nm;qbSave();const L=qbSavedList().filter(x=>x.name!==nm);L.unshift({name:nm,ts:Date.now(),n:QB.tabs.length,st:qbState()});qbSavedPut(L);qbPopHide();qbRender();toast('Запрос «'+escapeHtml(nm)+'» сохранён','ok')}
+    QB.name=nm;qbSave();const L=qbSavedList().filter(x=>x.name!==nm);L.unshift({name:nm,ts:Date.now(),n:QB.tabs.length,st:qbState()});if(!qbSavedPut(L))return;qbPopHide();qbRender();toast('Запрос «'+nm+'» сохранён','ok')}
   else if(a==='svdel'){e.stopPropagation();const k=+b.closest('[data-sv]').dataset.sv,L=qbSavedList();L.splice(k,1);qbSavedPut(L);qbSavedMenu($('#qbSaved'))}
-  else if(a==='svload'){const x=qbSavedList()[+b.dataset.sv];if(!x)return;qbPopHide();qbSetState(x.st);QB.name=x.name;qbSave();qbRender();toast('Открыт запрос «'+escapeHtml(x.name)+'» · ↶ вернёт прежний','ok')}
+  else if(a==='svload'){const x=qbSavedList()[+b.dataset.sv];if(!x)return;qbPopHide();qbSetState(x.st);QB.name=x.name;qbSave();qbRender();toast('Открыт запрос «'+x.name+'» · ↶ вернёт прежний','ok')}
   else if(a==='svnew'){qbPopHide();qbReset();qbSave();qbRender()}});
 qbPopEl.addEventListener('change',e=>{const k=e.target.dataset.o;if(!k)return;if(k==='nobrk'){setBrk(!e.target.checked);return}
   QB.o[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;qbSave();qbRender()});
@@ -4954,7 +5003,7 @@ document.querySelectorAll('.step,.card,.pipe').forEach((el,i)=>el.style.animatio
 
 /* ================= SQL-РЕДАКТОР ================= */
 const SE={tabs:[],act:0,seq:1,loaded:false,ix:null,ana:null,acOn:false,acL:[],acSel:0,acFrom:0,acTo:0,acMode:'',prog:false,cw:7.8,ctx:null,
-  find:{on:false,hits:[],cur:-1,len:0},hov:-1,obj:null,rt:'obj',exp:new Set(),schOpen:new Set(),saveT:0,lines:1,ls:[0],curLine:0,gN:-1,gC:-1,obRows:[],obVL:null,closeArm:-1,wsC:new Map()};
+  find:{on:false,hits:[],cur:-1,len:0},hov:-1,obj:null,rt:'obj',exp:new Set(),schOpen:new Set(),saveT:0,raw:null,lines:1,ls:[0],curLine:0,gN:-1,gC:-1,obRows:[],obVL:null,closeArm:-1,wsC:new Map()};
 const edTa=$('#edTa'),edHl=$('#edHl'),edGut=$('#edGut'),edScroll=$('#edScroll'),edAcEl=$('#edAc');
 const ED_LH=20,ED_PT=10,ED_PL=14,ED_IND='    ';
 const edIsOpen=()=>$('#edDlg').classList.contains('on');
@@ -5193,10 +5242,16 @@ function edSegRange(g){const A=SE.ana,T=A.T;let a=g.t0,b=Math.min(g.t1,T.length)
   if(a>b)return null;const e=g.t1<T.length&&A.text.slice(T[g.t1].s,T[g.t1].e)===';'?T[g.t1].e:T[b].e;return [T[a].s,e]}
 
 /* ---------- правка (через execCommand — работает родной Ctrl+Z) ---------- */
-function edReplace(a,b,txt,selA,selB){SE.prog=true;if(document.activeElement!==edTa)edTa.focus({preventScroll:true});edTa.setSelectionRange(a,b);let ok=false;
-  try{ok=txt===''?(a<b?document.execCommand('delete',false):true):document.execCommand('insertText',false,txt)}catch(e){}
-  if(!ok){edTa.setRangeText(txt,a,b,'end');edOnInput({})}
-  SE.prog=false;const p=selA!=null?selA:a+txt.length;edTa.setSelectionRange(p,selB!=null?selB:p);edCaretUI(true)}
+/* insertText создаёт отдельную правку на каждую строку: тысяча строк — это секунды. insertHTML вставляет текст одним куском,
+   поэтому берём его для больших вставок; результат сверяем. Перерисовка — одна, в конце */
+function edReplace(a,b,txt,selA,selB){SE.prog=true;if(document.activeElement!==edTa)edTa.focus({preventScroll:true});
+  const s=edTa.value,want=s.slice(0,a)+txt+s.slice(b),cmd=(c,v)=>{edTa.setSelectionRange(a,b);try{return document.execCommand(c,false,v)&&edTa.value===want}catch(e){return false}};
+  if(want!==s){
+    let ok=txt===''?cmd('delete'):false;
+    if(!ok&&txt.split('\n',30).length===30){ok=cmd('insertHTML',escapeHtml(txt));if(!ok&&edTa.value!==s)document.execCommand('undo')}
+    if(!ok&&edTa.value===s)ok=cmd('insertText',txt);
+    if(!ok)edTa.value=want}
+  SE.prog=false;edRender();edSave();const p=selA!=null?selA:a+txt.length;edTa.setSelectionRange(p,selB!=null?selB:p);edCaretUI(true)}
 function edInsert(txt,caretAt){const a=edTa.selectionStart,b=edTa.selectionEnd;const ci=txt.indexOf('\u0001');if(ci>=0)txt=txt.replace('\u0001','');edReplace(a,b,txt,ci>=0?a+ci:null)}
 const edLineInd=off=>{const s=edTa.value,ls=s.lastIndexOf('\n',off-1)+1;return /^[ \t]*/.exec(s.slice(ls))[0]};
 function edIndentText(txt,ind){return ind?txt.replace(/\n/g,'\n'+ind):txt}
@@ -5240,25 +5295,41 @@ function edSelStmt(){const g=edSegAt(edTa.selectionStart),r=g&&edSegRange(g);if(
 function edFocus(){edTa.focus({preventScroll:true});edCaretUI(true)}
 
 /* ---------- вкладки-скрипты ---------- */
-function edLoadTabs(){let d=null;try{d=JSON.parse(localStorage.getItem('erdq.sqled')||'null')}catch(e){}
-  if(d&&Array.isArray(d.tabs)&&d.tabs.length){SE.tabs=d.tabs.map((t,i)=>({id:t.id||i+1,name:String(t.name||'Скрипт'),text:String(t.text||'').replace(/\r\n?/g,'\n'),ss:t.ss|0,se:t.se|0,st:t.st|0,sl:t.sl|0}));SE.act=clamp(d.act|0,0,SE.tabs.length-1);SE.seq=Math.max(d.seq|0,SE.tabs.length+1)}
+const edTabFix=(t,i)=>({id:t.id||(i|0)+1,name:String(t.name||'Скрипт'),text:String(t.text||'').replace(/\r\n?/g,'\n'),ss:t.ss|0,se:t.se|0,st:t.st|0,sl:t.sl|0});
+/* id уникален между окнами: по нему сводятся правки одного и того же скрипта */
+const edNewId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const edTabsOf=raw=>{const d=jsonOr(raw,null);return d&&Array.isArray(d.tabs)?d.tabs.map(edTabFix):[]};
+function edLoadTabs(){SE.raw=lsRead('erdq.sqled');const d=jsonOr(SE.raw,null),L=edTabsOf(SE.raw);
+  if(L.length){SE.tabs=L;SE.act=clamp(d.act|0,0,SE.tabs.length-1);SE.seq=Math.max(d.seq|0,SE.tabs.length+1)}
   else{SE.tabs=[{id:1,name:'Скрипт 1',text:ED_WELCOME,ss:ED_WELCOME.length,se:ED_WELCOME.length,st:0,sl:0}];SE.act=0;SE.seq=2}
   try{const o=JSON.parse(localStorage.getItem('erdq.sqled.o')||'{}');if(o.al===false)$('#edAutoAl').checked=false;if(o.ac===false)$('#edAutoAc').checked=false;if(o.up===false)$('#edUpper').checked=false}catch(e){}}
 function edStash(){const t=SE.tabs[SE.act];if(!t||!SE.loaded)return;t.text=edTa.value;t.ss=edTa.selectionStart;t.se=edTa.selectionEnd;t.st=edScroll.scrollTop;t.sl=edScroll.scrollLeft}
-function edSaveNow(){clearTimeout(SE.saveT);edStash();try{localStorage.setItem('erdq.sqled',JSON.stringify({tabs:SE.tabs,act:SE.act,seq:SE.seq}))}catch(e){}}
+function edSaveNow(){clearTimeout(SE.saveT);SE.saveT=0;if(!SE.tabs.length)return true;edStash();edPull();const js=JSON.stringify({tabs:SE.tabs,act:SE.act,seq:SE.seq}),ok=lsSave('erdq.sqled',js);if(ok)SE.raw=js;return ok}
+/* другое окно записало свои скрипты: добавляем их к своим. Один скрипт изменили в двух окнах — остаются обе версии */
+function edPull(){
+  if(!SE.tabs.length)return;const raw=lsRead('erdq.sqled');if(raw==null||raw===SE.raw)return;
+  edStash();const eq=(a,b)=>!!a&&!!b&&a.name===b.name&&a.text===b.text,B=new Map(edTabsOf(SE.raw).map(t=>[t.id,t])),T=edTabsOf(raw),has=new Set(T.map(t=>t.id)),cur=SE.tabs[SE.act];let reload=false;
+  for(const t of T){const m=SE.tabs.find(x=>x.id===t.id),b=B.get(t.id);
+    if(!m){if(!eq(b,t))SE.tabs.push(t)}
+    else if(eq(m,t)||eq(b,t))continue;
+    else if(eq(m,b)){m.name=t.name;m.text=t.text;if(m===cur)reload=true}
+    else SE.tabs.push(Object.assign(t,{id:edNewId(),name:t.name+' (другое окно)'}))}
+  SE.tabs=SE.tabs.filter(m=>m===cur||has.has(m.id)||!eq(m,B.get(m.id)));
+  SE.act=SE.tabs.indexOf(cur);SE.seq=Math.max(SE.seq,(jsonOr(raw,{}).seq|0));SE.raw=raw;SE.closeArm=-1;
+  if(reload)SE.loaded=false;if(edIsOpen()){if(reload)edLoadAct();edTabsRender()}}
 function edSave(){clearTimeout(SE.saveT);SE.saveT=setTimeout(edSaveNow,500)}
 function edTabsRender(){$('#edTabs').innerHTML=SE.tabs.map((t,k)=>`<div class="edTab${k===SE.act?' on':''}" data-k="${k}" title="${escapeHtml(t.name)} · двойной клик — переименовать"><span>${escapeHtml(t.name)}</span><i data-x="${k}" title="${SE.closeArm===k?'Нажмите ещё раз, чтобы закрыть':'Закрыть'}"${SE.closeArm===k?' style="opacity:1;background:#d6341a;color:#fff"':''}>${SE.closeArm===k?'закрыть?':'✕'}</i></div>`).join('');
   const on=$('#edTabs .on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'})}
 function edLoadAct(){const t=SE.tabs[SE.act];SE.loaded=true;edTa.value=t.text;edAcHide();edRender();const L=t.text.length;
   try{edTa.setSelectionRange(Math.min(t.ss,L),Math.min(t.se,L))}catch(e){}edScroll.scrollTop=t.st||0;edScroll.scrollLeft=t.sl||0;edCaretUI(false)}
 function edSwitch(k){if(k===SE.act&&SE.loaded)return;edStash();SE.act=clamp(k,0,SE.tabs.length-1);edLoadAct();edTabsRender();edSave();edFocus()}
-function edNewTab(text,name){edStash();const id=SE.seq++;text=(text||'').replace(/\r\n?/g,'\n');SE.tabs.push({id,name:name||('Скрипт '+id),text,ss:text.length,se:text.length,st:0,sl:0});SE.act=SE.tabs.length-1;SE.loaded=false;edLoadAct();edTabsRender();edSave();edFocus()}
+function edNewTab(text,name){edStash();const no=SE.seq++;text=(text||'').replace(/\r\n?/g,'\n');SE.tabs.push({id:edNewId(),name:name||('Скрипт '+no),text,ss:text.length,se:text.length,st:0,sl:0});SE.act=SE.tabs.length-1;SE.loaded=false;edLoadAct();edTabsRender();edSave();edFocus()}
 function edCloseTab(k){const t=SE.tabs[k];if(!t)return;const txt=k===SE.act?edTa.value:t.text;
   if(txt.trim()&&txt!==ED_WELCOME&&SE.closeArm!==k){SE.closeArm=k;edTabsRender();clearTimeout(SE.armT);SE.armT=setTimeout(()=>{SE.closeArm=-1;edTabsRender()},2500);return}
   SE.closeArm=-1;if(k!==SE.act)edStash();SE.tabs.splice(k,1);
-  if(!SE.tabs.length){const id=SE.seq++;SE.tabs.push({id,name:'Скрипт '+id,text:'',ss:0,se:0,st:0,sl:0})}
+  if(!SE.tabs.length){const no=SE.seq++;SE.tabs.push({id:edNewId(),name:'Скрипт '+no,text:'',ss:0,se:0,st:0,sl:0})}
   if(SE.act>k)SE.act--;else if(SE.act===k)SE.act=Math.min(k,SE.tabs.length-1);SE.loaded=false;edLoadAct();edTabsRender();edSave();SE.closed=t;
-  toast('Скрипт «'+escapeHtml(t.name)+'» закрыт'+(txt.trim()?' · Ctrl+Shift+T — вернуть':''))}
+  toast('Скрипт «'+t.name+'» закрыт'+(txt.trim()?' · Ctrl+Shift+T — вернуть':''))}
 function edRename(k){const el=$(`#edTabs .edTab[data-k="${k}"] span`);if(!el)return;const t=SE.tabs[k];
   const inp=document.createElement('input');inp.value=t.name;inp.style.cssText='width:130px;font:600 11.5px var(--mono);border:0;border-radius:4px;padding:1px 4px';el.replaceWith(inp);inp.focus();inp.select();
   const fin=ok=>{if(inp._d)return;inp._d=1;if(ok&&inp.value.trim())t.name=inp.value.trim().slice(0,60);edTabsRender();edSave();edFocus()};
@@ -5281,8 +5352,8 @@ function edClose(){edSaveNow();$('#edDlg').classList.remove('on');edAcHide();ric
 $('#edX').onclick=edClose;
 
 /* ---------- ввод ---------- */
-function edOnInput(e){SE.lastInp=e&&e.inputType||'';edRender();edCaretUI(true);edSave();
-  if(SE.prog)return;const it=SE.lastInp,d=e&&e.data;
+function edOnInput(e){if(SE.prog)return;/* правка из кода: перерисует edReplace */
+  SE.lastInp=e&&e.inputType||'';edRender();edCaretUI(true);edSave();const it=SE.lastInp,d=e&&e.data;
   if(SE.acOn){if(it.startsWith('delete')||(it==='insertText'&&d&&ED_WORD.test(d))||it==='insertText'&&d==='['){edAcOpen(false,true);return}edAcHide()}
   if(!$('#edAutoAc').checked)return;
   if(it==='insertText'&&d){if(d==='.'||(ED_WORD.test(d)&&!/^\d$/.test(d)))edAcOpen(false);else if(d===' '){const s=edTa.value,a=edTa.selectionStart,w=/([\p{L}_]+)\s$/u.exec(s.slice(Math.max(0,a-16),a));if(w&&/^(FROM|JOIN|EXEC|EXECUTE|UPDATE|INTO|APPLY)$/i.test(w[1]))edAcOpen(false)}}}
@@ -5304,7 +5375,7 @@ edTa.addEventListener('keydown',e=>{
   if(ctrl&&(lk==='h'||e.code==='KeyH')){e.preventDefault();edFindOpen(true);return}
   if(ctrl&&(k==='/'||e.code==='Slash')){e.preventDefault();edComment();return}
   if(ctrl&&!e.shiftKey&&(lk==='d'||e.code==='KeyD')){e.preventDefault();edDupLine();return}
-  if(ctrl&&(lk==='s'||e.code==='KeyS')){e.preventDefault();edSaveNow();toast('Скрипты сохранены в браузере','ok');return}
+  if(ctrl&&(lk==='s'||e.code==='KeyS')){e.preventDefault();if(edSaveNow())toast('Скрипты сохранены в браузере','ok');return}
   if(ctrl&&e.shiftKey&&(lk==='t'||e.code==='KeyT')&&SE.closed){e.preventDefault();const t=SE.closed;SE.closed=null;edNewTab(t.text,t.name);return}
   if(ctrl&&k==='Enter'){e.preventDefault();edSelStmt();return}
   if(e.altKey&&(k==='ArrowUp'||k==='ArrowDown')){e.preventDefault();edMoveLine(k==='ArrowUp'?-1:1);return}
@@ -5661,7 +5732,7 @@ $('#edJoin').onclick=()=>{if(!S.nodes.length)return toast('Сначала заг
 $('#edCopy').onclick=()=>copyTxt(edTa.value);
 $('#edDl').onclick=()=>{const t=SE.tabs[SE.act];download((t.name||'script').replace(/[\\/:*?"<>|]+/g,'_')+'.sql',edTa.value,'text/plain')};
 $('#edOpenF').onclick=()=>$('#edFile').click();
-$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+escapeHtml(f.name),'ok')};rd.readAsText(f);e.target.value=''};
+$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f);e.target.value=''};
 $('#edNoBrk').onchange=e=>{setBrk(!e.target.checked);SE.ix=null};
 ['edAutoAl','edAutoAc','edUpper'].forEach(id=>$('#'+id).addEventListener('change',()=>{try{localStorage.setItem('erdq.sqled.o',JSON.stringify({al:$('#edAutoAl').checked,ac:$('#edAutoAc').checked,up:$('#edUpper').checked}))}catch(e){}edFocus()}));
 $('#edHelpBtn').onclick=()=>$('#edHelp').classList.add('on');$('#edHelpX').onclick=()=>$('#edHelp').classList.remove('on');$('#edHelp').addEventListener('mousedown',e=>{if(e.target.id==='edHelp')$('#edHelp').classList.remove('on')});

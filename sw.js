@@ -1,6 +1,6 @@
 // Service worker: приложение открывается без интернета и обновляется только по согласию пользователя.
 // Версию и список файлов подставляет scripts/build.mjs; версия — хеш содержимого этих файлов.
-const VERSION = 'd6a1208cf391';
+const VERSION = 'f4c8c3f1c6ad';
 const FILES = ["./","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 
 // На этом же адресе (github.io) живут другие приложения: чужие кеши не трогаем.

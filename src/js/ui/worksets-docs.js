@@ -5,9 +5,9 @@ $('#wsSave').onclick=()=>{const name=$('#wsName').value.trim();if(!name)return t
   const man={};for(const [i,p] of S.eMan)man[S.nodes[i].key]=p;const L=S.local;
   const w={name,vm:S.vm,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,eKeys:S.eList.map(i=>S.nodes[i].key),eMan:man,col:[...S.eCol].map(i=>S.nodes[i].key),
     local:L&&S.nodes[L.root]?{k:S.nodes[L.root].key,d:L.depth,r:L.dir,label:L.label,keys:L.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null};
-  const a=wsGet().filter(x=>x.name!==name);a.push(w);try{localStorage.setItem(wsKey(),JSON.stringify(a))}catch(e){}wsRender();toast('Набор сохранён','ok')};
+  const a=wsGet().filter(x=>x.name!==name);a.push(w);if(!lsSave(wsKey(),JSON.stringify(a)))return;wsRender();toast('Набор сохранён','ok')};
 $('#wsList').addEventListener('click',e=>{
-  const d=e.target.dataset.wd;if(d){try{localStorage.setItem(wsKey(),JSON.stringify(wsGet().filter(x=>x.name!==d)))}catch(x){}wsRender();return}
+  const d=e.target.dataset.wd;if(d){lsSave(wsKey(),JSON.stringify(wsGet().filter(x=>x.name!==d)));wsRender();return}
   const nm=e.target.closest('[data-w]');if(!nm)return;const w=wsGet().find(x=>x.name===nm.dataset.w);if(!w)return;
   S.eLay=w.eLay||'LR';S.eCols=w.eCols==null?14:w.eCols;S.eOrtho=!!w.eOrtho;$('#eLay').value=S.eLay;$('#eCols').value=S.eCols;$('#eLine').value=S.eOrtho?1:0;
   const L=w.local;

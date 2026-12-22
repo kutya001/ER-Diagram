@@ -1,6 +1,6 @@
 /* ================= SQL-РЕДАКТОР ================= */
 const SE={tabs:[],act:0,seq:1,loaded:false,ix:null,ana:null,acOn:false,acL:[],acSel:0,acFrom:0,acTo:0,acMode:'',prog:false,cw:7.8,ctx:null,
-  find:{on:false,hits:[],cur:-1,len:0},hov:-1,obj:null,rt:'obj',exp:new Set(),schOpen:new Set(),saveT:0,lines:1,ls:[0],curLine:0,gN:-1,gC:-1,obRows:[],obVL:null,closeArm:-1,wsC:new Map()};
+  find:{on:false,hits:[],cur:-1,len:0},hov:-1,obj:null,rt:'obj',exp:new Set(),schOpen:new Set(),saveT:0,raw:null,lines:1,ls:[0],curLine:0,gN:-1,gC:-1,obRows:[],obVL:null,closeArm:-1,wsC:new Map()};
 const edTa=$('#edTa'),edHl=$('#edHl'),edGut=$('#edGut'),edScroll=$('#edScroll'),edAcEl=$('#edAc');
 const ED_LH=20,ED_PT=10,ED_PL=14,ED_IND='    ';
 const edIsOpen=()=>$('#edDlg').classList.contains('on');

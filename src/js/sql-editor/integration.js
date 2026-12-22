@@ -8,7 +8,7 @@ $('#edJoin').onclick=()=>{if(!S.nodes.length)return toast('Сначала заг
 $('#edCopy').onclick=()=>copyTxt(edTa.value);
 $('#edDl').onclick=()=>{const t=SE.tabs[SE.act];download((t.name||'script').replace(/[\\/:*?"<>|]+/g,'_')+'.sql',edTa.value,'text/plain')};
 $('#edOpenF').onclick=()=>$('#edFile').click();
-$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+escapeHtml(f.name),'ok')};rd.readAsText(f);e.target.value=''};
+$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f);e.target.value=''};
 $('#edNoBrk').onchange=e=>{setBrk(!e.target.checked);SE.ix=null};
 ['edAutoAl','edAutoAc','edUpper'].forEach(id=>$('#'+id).addEventListener('change',()=>{try{localStorage.setItem('erdq.sqled.o',JSON.stringify({al:$('#edAutoAl').checked,ac:$('#edAutoAc').checked,up:$('#edUpper').checked}))}catch(e){}edFocus()}));
 $('#edHelpBtn').onclick=()=>$('#edHelp').classList.add('on');$('#edHelpX').onclick=()=>$('#edHelp').classList.remove('on');$('#edHelp').addEventListener('mousedown',e=>{if(e.target.id==='edHelp')$('#edHelp').classList.remove('on')});

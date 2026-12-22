@@ -68,9 +68,9 @@ qbPopEl.addEventListener('click',e=>{const f=e.target.closest('.qfp'),b=e.target
   if(f&&f.dataset.fn!=null){const tpl=f.dataset.fn;qbPopHide();qbInsExpr(tpl);return}
   if(!b)return;const a=b.dataset.a;
   if(a==='svadd'){const nm=$('#qbSvName').value.trim();if(!nm)return toast('Введите название запроса','err');if(!QB.tabs.length)return toast('Запрос пуст — сохранять нечего','err');
-    QB.name=nm;qbSave();const L=qbSavedList().filter(x=>x.name!==nm);L.unshift({name:nm,ts:Date.now(),n:QB.tabs.length,st:qbState()});qbSavedPut(L);qbPopHide();qbRender();toast('Запрос «'+escapeHtml(nm)+'» сохранён','ok')}
+    QB.name=nm;qbSave();const L=qbSavedList().filter(x=>x.name!==nm);L.unshift({name:nm,ts:Date.now(),n:QB.tabs.length,st:qbState()});if(!qbSavedPut(L))return;qbPopHide();qbRender();toast('Запрос «'+nm+'» сохранён','ok')}
   else if(a==='svdel'){e.stopPropagation();const k=+b.closest('[data-sv]').dataset.sv,L=qbSavedList();L.splice(k,1);qbSavedPut(L);qbSavedMenu($('#qbSaved'))}
-  else if(a==='svload'){const x=qbSavedList()[+b.dataset.sv];if(!x)return;qbPopHide();qbSetState(x.st);QB.name=x.name;qbSave();qbRender();toast('Открыт запрос «'+escapeHtml(x.name)+'» · ↶ вернёт прежний','ok')}
+  else if(a==='svload'){const x=qbSavedList()[+b.dataset.sv];if(!x)return;qbPopHide();qbSetState(x.st);QB.name=x.name;qbSave();qbRender();toast('Открыт запрос «'+x.name+'» · ↶ вернёт прежний','ok')}
   else if(a==='svnew'){qbPopHide();qbReset();qbSave();qbRender()}});
 qbPopEl.addEventListener('change',e=>{const k=e.target.dataset.o;if(!k)return;if(k==='nobrk'){setBrk(!e.target.checked);return}
   QB.o[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;qbSave();qbRender()});

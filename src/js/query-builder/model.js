@@ -25,11 +25,11 @@ const qbIsOpen=()=>$('#qbDlg').classList.contains('on');
 const QB_O_DEF={top:100,distinct:false,alias:'short',cmt:true,nolock:false,sch:true,brk:true,qn:false,wg:'AND',hg:'AND',sub:false,cte:true};
 const QBH={u:[],r:[],cur:null,t:0};
 function qbState(){return {tabs:QB.tabs.map(t=>({id:t.id,key:t.key,from:t.from,fk:t.fk,on:t.on||null,type:t.type,open:t.open,alias:t.alias||''})),cols:QB.cols,where:QB.where,having:QB.having,order:QB.order,outer:QB.outer,o:QB.o,seq:QB.seq,cf:QB.cf,name:QB.name||''}}
-function qbSave(soft){const js=JSON.stringify(qbState());try{localStorage.setItem(qbKey(),js)}catch(e){}
+function qbSave(soft){const js=JSON.stringify(qbState());lsSave(qbKey(),js);
   if(js!==QBH.cur){const now=Date.now();if(QBH.cur!=null&&!(soft&&QBH.soft&&now-QBH.t<1500)){QBH.u.push(QBH.cur);if(QBH.u.length>80)QBH.u.shift()}QBH.t=now;QBH.soft=!!soft;QBH.cur=js;QBH.r=[];qbHistUI()}}
 function qbHistUI(){const u=$('#qbUndo'),r=$('#qbRedo');if(u){u.disabled=!QBH.u.length;r.disabled=!QBH.r.length}}
 function qbHistGo(redo){const from=redo?QBH.r:QBH.u,to=redo?QBH.u:QBH.r;if(!from.length)return toast(redo?'Нечего повторять':'Нечего отменять');
-  to.push(QBH.cur);QBH.cur=from.pop();QBH.t=0;qbSetState(JSON.parse(QBH.cur));try{localStorage.setItem(qbKey(),QBH.cur)}catch(e){}qbHistUI();qbPopHide();qbRender()}
+  to.push(QBH.cur);QBH.cur=from.pop();QBH.t=0;qbSetState(JSON.parse(QBH.cur));lsSave(qbKey(),QBH.cur);qbHistUI();qbPopHide();qbRender()}
 function qbBackup(){}
 function qbReset(){QB.tabs=[];QB.cols=[];QB.where=[];QB.having=[];QB.order=[];QB.outer=null;QB.seq=1;QB.name='';QB.o.wg='AND';QB.o.hg='AND'}
 function qbSetState(d){
@@ -50,7 +50,7 @@ function qbLoad(){QB.key=qbKey();QB.cf='';$('#qbCF').value='';let d=null;try{d=J
   qbSetState(d);QBH.u=[];QBH.r=[];QBH.cur=JSON.stringify(qbState());qbHistUI()}
 const qbSavedKey=()=>qbKey()+'.saved';
 function qbSavedList(){try{const a=JSON.parse(localStorage.getItem(qbSavedKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
-function qbSavedPut(a){try{localStorage.setItem(qbSavedKey(),JSON.stringify(a))}catch(e){toast('Не удалось сохранить: переполнено хранилище браузера','err')}}
+const qbSavedPut=a=>lsSave(qbSavedKey(),JSON.stringify(a));
 function qbFixIdx(){QB.tabs=QB.tabs.filter(t=>S.nodeByKey.has(t.key));for(const t of QB.tabs)t.i=S.nodeByKey.get(t.key).i}
 
 /* --- связи --- */

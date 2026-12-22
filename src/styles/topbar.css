@@ -49,5 +49,5 @@
 #dbBadge b{color:#fff}
 #dbBadge span{color:#8fa1b3}
 #saveFlash{color:#7fe0a7;font-size:11px;font-family:var(--mono);opacity:0;transition:opacity .3s}
-#saveFlash.show{opacity:1}
+#saveFlash.show{opacity:1}#saveFlash.bad{color:#ff9b85;font-weight:700}
 

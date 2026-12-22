@@ -14,16 +14,6 @@ $('#nbSel').onchange=e=>{S.nbMode=e.target.value;computeNb();refreshTableList();
 $('#btnHideNode').onclick=()=>{if(S.sel<0)return;const k=S.nodes[S.sel].key;S.hiddenNodes.add(k);saveNotes();computeVis();selectNode(-1,false)};
 $('#tblColor').oninput=e=>{if(S.sel<0)return;tnote(S.nodes[S.sel].key).c=e.target.value;saveNotes();S.needDraw=true;mmDirty=true};
 
-function tnote(key){let t=S.notes.tables[key];if(!t){t={};S.notes.tables[key]=t}return t}
-let saveTimer=null;
-function saveNotes(){
-  refreshNoted();undoPush();clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{
-    S.notes.hidden=[...S.hiddenNodes];
-    try{localStorage.setItem(S.noteKey,JSON.stringify(S.notes))}catch(e){}
-    const f=$('#saveFlash');f.classList.add('show');setTimeout(()=>f.classList.remove('show'),1200);
-  },350);
-}
 let colVL=null;
 function renderInsp(){
   const n=S.nodes[S.sel];if(!n)return;
