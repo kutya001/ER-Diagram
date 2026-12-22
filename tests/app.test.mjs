@@ -29,6 +29,10 @@ afterEach(async () => {
   assert.deepEqual(errors, [], 'ошибки в консоли');
 });
 
+test('из файла открывается без установки приложением', async () => {
+  assert.deepEqual(await page.evaluate(() => [PWA.on, document.querySelectorAll('link[rel=manifest]').length]), [false, 0]);
+});
+
 test('демо-база загружается, граф построен', async () => {
   const s = await page.evaluate(() => ({ nodes: S.nodes.length, edges: S.edges.length, vm: S.vm }));
   assert.ok(s.nodes >= 14 && s.edges >= 12);

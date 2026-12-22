@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ERD Studio — MSSQL Database Explorer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f04e23'/%3E%3Ccircle cx='10' cy='11' r='4' fill='%23fff'/%3E%3Ccircle cx='23' cy='22' r='4' fill='%2315202b'/%3E%3Cpath d='M13 13l7 7' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#15202b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Unbounded:wght@500;700;900&display=swap" rel="stylesheet">
@@ -740,6 +742,9 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
 .phHead{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:#f7f9fb;font-size:12.5px;flex:none}
 #viewPop #labSeg{display:inline-flex;border-color:#ffffff30}#viewPop #labSeg button{background:transparent;color:#c9d6e2}#viewPop #labSeg button.on{background:#fff;color:var(--ink)}
 #vpPhys{margin-top:10px;width:100%;border:1px solid #ffffff30;background:#ffffff10;color:#e8edf2;border-radius:8px;padding:7px 10px;font:600 12px var(--body);text-align:left}#vpPhys:hover{border-color:var(--acc);color:#fff}
+/* кнопки установки и обновления приложения появляются, только когда есть что предложить */
+#topbar #btnInstall:not(.on),#topbar #btnUpdate:not(.on){display:none}
+@media (max-width:1820px){#btnInstall .tbL,#btnUpdate .tbL{display:none}}
 /* верхняя панель: ничего не уходит за экран */
 #topbar{gap:8px;min-width:0}#topbar .btn{flex:none;white-space:nowrap}#topbar .tbSep{flex:none}
 #dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}
@@ -786,6 +791,8 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
   <button class="btn" id="btnPng" title="Экспорт в PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 9"/></svg></button>
   <button class="btn" id="btnNoteOut" title="Выгрузить заметки (JSON)" style="display:none">Заметки ↧</button>
   <button class="btn" id="btnNoteIn" title="Загрузить заметки" style="display:none">Заметки ↥</button><button class="btn" id="btnHelp" title="Справка: как пользоваться (?)">?</button>
+  <button class="btn" id="btnInstall" title="Установить ERD Studio как приложение: отдельное окно, работа без интернета">⊕<span class="tbL">&nbsp;Установить</span></button>
+  <button class="btn acc" id="btnUpdate" title="Доступна новая версия приложения">↻<span class="tbL">&nbsp;Обновить</span></button>
   <div id="dbBadge" style="display:none"><span class="dot"></span><div><b id="dbNm">—</b> <span id="dbMeta"></span></div><span id="saveFlash">✓ сохранено</span></div>
 </header>
 
@@ -1191,6 +1198,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
       <div class="hRow"><span><kbd>?</kbd></span><span>эта справка</span></div>
     </div>
   </div>
+  <div class="m2">Установить как приложение: кнопка «⊕ Установить» вверху или меню «⋯». Приложение открывается в своём окне и работает без интернета.</div>
   <div class="m2">Заметки, описания и настройки хранятся в этом браузере. Выгрузить их: меню «⋯» → «Выгрузить заметки».</div>
 </div></div>
 <div id="pal"><div class="pbox"><input id="palQ" placeholder="Таблица, поле, заметка или команда…" autocomplete="off"><div id="palL"></div></div></div>
@@ -2920,7 +2928,7 @@ const palActions=()=>[
  {t:'Показать: Граф',s:'вид',f:()=>setVM('graph')},{t:'Показать: ERD',s:'вид',f:()=>setVM('erd')},{t:'Показать всю базу (выйти из окрестности)',f:()=>setLocal(null)},
  {t:'Пауза / пуск физики',f:()=>{S.ph.paused=!S.ph.paused;buildPhys();savePh()}},{t:'Физика раскладки графа…',f:()=>$('#vpPhys').click()},{t:'Свернуть / показать левую панель',s:'[',f:()=>sideToggle()},{t:'Встряхнуть физику',f:()=>bump(1)},
  {t:'Подписи: имя ↔ описание',f:()=>setLab(S.lab==='desc'?'name':'desc')},{t:'Список всех таблиц…',s:'T',f:tdOpen},{t:'Конструктор запросов…',s:'Q',f:()=>qbOpen()},{t:'SQL-редактор…',s:'E',f:()=>edOpen()},{t:'Процедуры и функции (вкладка «Код»)',f:()=>setSideTab('paneCode','tabCode')||modListRender()},{t:'Анализ базы…',f:()=>{setSideTab('paneAn','tabAn');anInit()}},{t:'Экспорт ERD…',f:openExport},{t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},
- {t:'Документация Markdown',f:exportMd},{t:'SQL описаний (MS_Description)',f:exportSqlDoc},{t:'Очистить кеш настроек',f:clearCache},{t:'SQL-скрипт выгрузки метаданных',f:()=>showScreen('welcome')}];
+ {t:'Документация Markdown',f:exportMd},{t:'SQL описаний (MS_Description)',f:exportSqlDoc},{t:'Очистить кеш настроек',f:clearCache},...(PWA.on&&!pwaInstalled()?[{t:'Установить как приложение',f:pwaInstall}]:[]),{t:'SQL-скрипт выгрузки метаданных',f:()=>showScreen('welcome')}];
 function palRun(){
   const q=normS(palQ.value.trim()),out=[];
   if(!q)out.push(...palActions().slice(0,9));
@@ -2949,7 +2957,7 @@ addEventListener('keydown',e=>{
 $('#btnMore').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showCtx(r.left,r.bottom+4,[
   {t:'☷ Список всех таблиц…',s:'T',f:tdOpen},{t:'⌗ Конструктор запросов…',s:'Q',f:()=>qbOpen()},'-',{h:'Экспорт'},{t:'Экспорт ERD: Mermaid / DBML / SVG / PNG…',f:openExport},{t:'Снимок вида (PNG)',f:()=>$('#btnPng').click()},'-',
   {h:'Заметки'},{t:'Выгрузить заметки (JSON)',f:()=>$('#btnNoteOut').click()},{t:'Загрузить заметки…',f:()=>$('#btnNoteIn').click()},{t:'Документация в Markdown',f:exportMd},{t:'SQL описаний → MS_Description',f:exportSqlDoc},'-',
-  {t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},'-',{h:'Прочее'},{t:'Палитра команд',s:'Ctrl+K',f:()=>palOpen()},{t:'Пересчитать раскладку графа',f:()=>$('#btnRelayout').click()},{t:'Открыть демо-базу',f:()=>$('#btnDemo').click()},{t:'Справка',s:'?',f:()=>$('#btnHelp').click()}])};
+  {t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},'-',{h:'Прочее'},{t:'Палитра команд',s:'Ctrl+K',f:()=>palOpen()},{t:'Пересчитать раскладку графа',f:()=>$('#btnRelayout').click()},{t:'Открыть демо-базу',f:()=>$('#btnDemo').click()},{t:'Справка',s:'?',f:()=>$('#btnHelp').click()},...(PWA.on&&!pwaInstalled()?[{t:'Установить как приложение',f:pwaInstall}]:[])])};
 /* ---- демо-данные для новых функций ---- */
 const _demoDB=demoDB;
 demoDB=function(){const d=_demoDB();
@@ -5719,6 +5727,28 @@ $('#jpEd').onclick=()=>{const tg=JP.tg[JP.sel];if(!tg)return toast('Выбери
   $('#phBack').onclick=()=>setSideTab('paneTables','tabTables');
   addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.key==='х'){e.preventDefault();sideToggle()}});
   apply()})();
+/* ---- установка приложением (PWA): на file:// выключена, страница работает как обычный файл ---- */
+const PWA={ev:null,sw:null,on:/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator};
+const pwaInstalled=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function pwaUI(){$('#btnInstall').classList.toggle('on',!!PWA.ev&&!pwaInstalled());$('#btnUpdate').classList.toggle('on',!!PWA.sw)}
+async function pwaInstall(){
+  if(!PWA.ev)return toast('В меню браузера выберите «Установить приложение» (Chrome, Edge) или «Поделиться» → «На экран „Домой“» (iPhone, iPad)');
+  const ev=PWA.ev;PWA.ev=null;pwaUI();ev.prompt();await ev.userChoice}
+function pwaUpdate(){
+  if(!PWA.sw)return;
+  if(S.nodes.length&&!confirm('Приложение перезапустится. Заметки, запросы и скрипты сохранены, а файл базы нужно будет открыть заново.\n\nОбновить сейчас?'))return;
+  const sw=PWA.sw;if(sw.state==='activated')return location.reload();/* уже включена из другой вкладки */
+  sw.addEventListener('statechange',()=>{if(sw.state==='activated')location.reload()});sw.postMessage('SKIP_WAITING')}
+$('#btnInstall').onclick=pwaInstall;$('#btnUpdate').onclick=pwaUpdate;
+if(PWA.on){
+  const link=document.createElement('link');link.rel='manifest';link.href='manifest.webmanifest';document.head.appendChild(link);
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA.ev=e;pwaUI()});
+  addEventListener('appinstalled',()=>{PWA.ev=null;pwaUI();toast('Приложение установлено','ok')});
+  const ready=sw=>{PWA.sw=sw;pwaUI();toast('Доступна новая версия — кнопка «Обновить» вверху')};
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    if(reg.waiting&&reg.active)ready(reg.waiting);
+    reg.addEventListener('updatefound',()=>{const sw=reg.installing;sw.addEventListener('statechange',()=>{if(sw.state==='installed'&&reg.active)ready(sw)})})
+  }).catch(e=>console.warn('Автономный режим недоступен:',e.message))}
 </script>
 </body>
 </html>

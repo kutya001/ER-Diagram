@@ -16,6 +16,9 @@
 .phHead{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:#f7f9fb;font-size:12.5px;flex:none}
 #viewPop #labSeg{display:inline-flex;border-color:#ffffff30}#viewPop #labSeg button{background:transparent;color:#c9d6e2}#viewPop #labSeg button.on{background:#fff;color:var(--ink)}
 #vpPhys{margin-top:10px;width:100%;border:1px solid #ffffff30;background:#ffffff10;color:#e8edf2;border-radius:8px;padding:7px 10px;font:600 12px var(--body);text-align:left}#vpPhys:hover{border-color:var(--acc);color:#fff}
+/* кнопки установки и обновления приложения появляются, только когда есть что предложить */
+#topbar #btnInstall:not(.on),#topbar #btnUpdate:not(.on){display:none}
+@media (max-width:1820px){#btnInstall .tbL,#btnUpdate .tbL{display:none}}
 /* верхняя панель: ничего не уходит за экран */
 #topbar{gap:8px;min-width:0}#topbar .btn{flex:none;white-space:nowrap}#topbar .tbSep{flex:none}
 #dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}

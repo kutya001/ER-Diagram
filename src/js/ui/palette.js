@@ -4,7 +4,7 @@ const palActions=()=>[
  {t:'Показать: Граф',s:'вид',f:()=>setVM('graph')},{t:'Показать: ERD',s:'вид',f:()=>setVM('erd')},{t:'Показать всю базу (выйти из окрестности)',f:()=>setLocal(null)},
  {t:'Пауза / пуск физики',f:()=>{S.ph.paused=!S.ph.paused;buildPhys();savePh()}},{t:'Физика раскладки графа…',f:()=>$('#vpPhys').click()},{t:'Свернуть / показать левую панель',s:'[',f:()=>sideToggle()},{t:'Встряхнуть физику',f:()=>bump(1)},
  {t:'Подписи: имя ↔ описание',f:()=>setLab(S.lab==='desc'?'name':'desc')},{t:'Список всех таблиц…',s:'T',f:tdOpen},{t:'Конструктор запросов…',s:'Q',f:()=>qbOpen()},{t:'SQL-редактор…',s:'E',f:()=>edOpen()},{t:'Процедуры и функции (вкладка «Код»)',f:()=>setSideTab('paneCode','tabCode')||modListRender()},{t:'Анализ базы…',f:()=>{setSideTab('paneAn','tabAn');anInit()}},{t:'Экспорт ERD…',f:openExport},{t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},
- {t:'Документация Markdown',f:exportMd},{t:'SQL описаний (MS_Description)',f:exportSqlDoc},{t:'Очистить кеш настроек',f:clearCache},{t:'SQL-скрипт выгрузки метаданных',f:()=>showScreen('welcome')}];
+ {t:'Документация Markdown',f:exportMd},{t:'SQL описаний (MS_Description)',f:exportSqlDoc},{t:'Очистить кеш настроек',f:clearCache},...(PWA.on&&!pwaInstalled()?[{t:'Установить как приложение',f:pwaInstall}]:[]),{t:'SQL-скрипт выгрузки метаданных',f:()=>showScreen('welcome')}];
 function palRun(){
   const q=normS(palQ.value.trim()),out=[];
   if(!q)out.push(...palActions().slice(0,9));
@@ -33,4 +33,4 @@ addEventListener('keydown',e=>{
 $('#btnMore').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showCtx(r.left,r.bottom+4,[
   {t:'☷ Список всех таблиц…',s:'T',f:tdOpen},{t:'⌗ Конструктор запросов…',s:'Q',f:()=>qbOpen()},'-',{h:'Экспорт'},{t:'Экспорт ERD: Mermaid / DBML / SVG / PNG…',f:openExport},{t:'Снимок вида (PNG)',f:()=>$('#btnPng').click()},'-',
   {h:'Заметки'},{t:'Выгрузить заметки (JSON)',f:()=>$('#btnNoteOut').click()},{t:'Загрузить заметки…',f:()=>$('#btnNoteIn').click()},{t:'Документация в Markdown',f:exportMd},{t:'SQL описаний → MS_Description',f:exportSqlDoc},'-',
-  {t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},'-',{h:'Прочее'},{t:'Палитра команд',s:'Ctrl+K',f:()=>palOpen()},{t:'Пересчитать раскладку графа',f:()=>$('#btnRelayout').click()},{t:'Открыть демо-базу',f:()=>$('#btnDemo').click()},{t:'Справка',s:'?',f:()=>$('#btnHelp').click()}])};
+  {t:'Отменить',s:'Ctrl+Z',f:undo},{t:'Повторить',s:'Ctrl+Y',f:redo},'-',{h:'Прочее'},{t:'Палитра команд',s:'Ctrl+K',f:()=>palOpen()},{t:'Пересчитать раскладку графа',f:()=>$('#btnRelayout').click()},{t:'Открыть демо-базу',f:()=>$('#btnDemo').click()},{t:'Справка',s:'?',f:()=>$('#btnHelp').click()},...(PWA.on&&!pwaInstalled()?[{t:'Установить как приложение',f:pwaInstall}]:[])])};

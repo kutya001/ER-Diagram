@@ -11,8 +11,8 @@
 
 ## Команды
 
-- `npm run build` — собрать `index.html` из `src/`
-- `npm run check` — проверить, что `index.html` соответствует `src/`
+- `npm run build` — собрать `index.html` и `sw.js` из `src/`
+- `npm run check` — проверить, что собранные файлы соответствуют `src/`
 - `npm test` — проверка сборки и сценарии в Chromium (один раз нужны `npm ci` и `npx playwright install chromium`)
 
 ## Устройство
@@ -22,6 +22,7 @@
 - `src/html/`, `src/styles/` — разметка окон и стили по разделам
 - `src/js/` — `core`, `data`, `graph`, `ui`, `analysis`, `tables`, `query-builder`, `modules`, `sql-editor`
 - `index.html` — **результат сборки, руками не править**; коммитится, потому что его отдаёт GitHub Pages
+- `sw.js` — тоже результат сборки (исходник `src/pwa/sw.js`); с `manifest.webmanifest` и `icons/` отвечает за установку приложением. Версия в нём меняется сама при любой правке
 - `legacy/` — прежняя демо-версия, не менять
 
 Карта модулей и глобального состояния: `docs/architecture.md`. Формат выгрузки: `docs/data-format.md`.
@@ -30,4 +31,4 @@
 
 1. Правьте файлы в `src/`; новый файл добавьте в `src/manifest.json`.
 2. `npm run build`, затем `npm test`.
-3. Коммитьте `src/` и `index.html` вместе.
+3. Коммитьте `src/`, `index.html` и `sw.js` вместе.

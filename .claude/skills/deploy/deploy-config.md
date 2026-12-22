@@ -4,7 +4,7 @@
 |---|---|
 | Репозиторий | `kutya001/ER-Diagram` |
 | Ветка | `main`, корень репозитория |
-| Публикуемый файл | `index.html` (результат `npm run build`) |
+| Публикуемые файлы | `index.html` и `sw.js` (результат `npm run build`), `manifest.webmanifest`, `icons/` |
 | Сайт | https://kutya001.github.io/ER-Diagram/ |
 | Прежняя версия | https://kutya001.github.io/ER-Diagram/legacy/ |
 

@@ -7,8 +7,8 @@ node -e '
     const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
     const file = String(JSON.parse(s).tool_input?.file_path ?? "");
     const rel = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-    if (rel === "index.html") {
-      console.error("index.html — результат сборки. Правьте src/ и выполните npm run build.");
+    if (rel === "index.html" || rel === "sw.js") {
+      console.error(rel + " — результат сборки. Правьте src/ и выполните npm run build.");
       process.exit(2);
     }
     if (rel.startsWith("legacy/")) {

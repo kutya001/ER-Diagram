@@ -84,6 +84,13 @@
     "sql-editor/find.js",
     "sql-editor/format.js",
     "sql-editor/integration.js",
-    "ui/sidebar-layout.js"
+    "ui/sidebar-layout.js",
+    "core/pwa.js"
+  ],
+  "offline": [
+    "./",
+    "./manifest.webmanifest",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png"
   ]
 }
