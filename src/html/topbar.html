@@ -1,0 +1,59 @@
+
+<!-- ============ TOPBAR ============ -->
+<header id="topbar">
+  <div class="brand">
+    <div class="lg"><svg viewBox="0 0 24 24" fill="none"><circle cx="7" cy="8" r="3.4" fill="#fff"/><circle cx="17.5" cy="16.5" r="3.4" fill="#15202b"/><path d="M9.6 10l5.3 4.4" stroke="#fff" stroke-width="2.1"/></svg></div>
+    <div><b>ERD<span>·</span>STUDIO</b><em>MSSQL EXPLORER</em></div>
+  </div>
+  <div class="tbSep"></div>
+  <button class="btn" id="btnSqlView" title="SQL-скрипт выгрузки метаданных базы в JSON">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span class="tbL">Выгрузка</span>
+  </button>
+  <button class="btn acc" id="btnLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16"/></svg>Загрузить<span class="tbL2">&nbsp;JSON</span></button>
+  <button class="btn dark" id="btnDemo">Демо</button>
+  <button class="btn" id="btnTbl" title="Список всех таблиц: сортировка, группировка, фильтры (T)">☷<span class="tbL">&nbsp;Таблицы</span></button><button class="btn" id="btnQb" title="Конструктор запросов (Q)">⌗<span class="tbL">&nbsp;Конструктор</span></button><button class="btn" id="btnEd" title="SQL-редактор с подсказками (E)">✎<span class="tbL">&nbsp;SQL-редактор</span></button><button class="btn" id="btnMore" title="Ещё: экспорт, заметки, документация, демо-база">⋯</button><button class="btn" id="btnPal" title="Палитра команд (Ctrl+K)">⌘K</button>
+  <div class="tbSep"></div>
+  <div id="viewSeg" title="Вид"><button data-v="graph" class="on">Граф</button><button data-v="erd">ERD</button></div>
+  <button class="btn" id="btnView" title="Цвет и размер узлов, подписи, стрелки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><span id="btnViewTxt">Вид</span> ▾</button>
+  <div class="tbSep"></div>
+  <button class="btn" id="btnFit" title="Вписать граф (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="tbL">Вписать</span></button>
+  <button class="btn" id="btnRelayout" title="Пересчитать раскладку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
+  <button class="btn" id="btnPng" title="Экспорт в PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 9"/></svg></button>
+  <button class="btn" id="btnNoteOut" title="Выгрузить заметки (JSON)" style="display:none">Заметки ↧</button>
+  <button class="btn" id="btnNoteIn" title="Загрузить заметки" style="display:none">Заметки ↥</button><button class="btn" id="btnHelp" title="Справка: как пользоваться (?)">?</button>
+  <div id="dbBadge" style="display:none"><span class="dot"></span><div><b id="dbNm">—</b> <span id="dbMeta"></span></div><span id="saveFlash">✓ сохранено</span></div>
+</header>
+
+<div id="viewPop">
+  <div class="vpCap">Цвет узлов</div>
+  <div id="modeSeg" title="Режим раскраски узлов">
+    <button data-mode="schema" class="on">Схемы</button>
+    <button data-mode="type">Типы</button>
+    <button data-mode="rows">Данные</button>
+    <button data-mode="deg">Связи</button>
+  </div>
+  <div class="vpCap">Подписи узлов и списка</div>
+  <div id="labSeg" title="Что показывать подписью: имя таблицы или её описание"><button data-lab="name" class="on">Имя таблицы</button><button data-lab="desc">Описание</button></div>
+  <div class="vpCap">Размер узлов</div>
+  <div id="sizeSeg" title="Размер шарика в графе"><button data-sz="rows" class="on">⌀ строки</button><button data-sz="deg">⌀ связи</button></div>
+  <div class="vpCap">Отображение</div>
+  <div class="vpChips"><button class="chipBtn" id="tgIso">Скрыть изолированные</button>
+  <button class="chipBtn on" id="tgLbl">Подписи</button>
+  <button class="chipBtn" id="tgArr">Стрелки →1</button></div>
+  <div class="vpHint">Цвет по схемам/типам/объёму/связности · размер по строкам или по числу связей</div>
+  <button id="vpPhys" title="Сила отталкивания, длина связей, шаблоны раскладки">⚙ Физика раскладки графа…</button>
+</div>
+<!-- options popover -->
+<div class="pop" id="optsPop" style="left:120px">
+  <div class="cap">Параметры запроса</div>
+  <label><input type="checkbox" id="optViews"> Включить представления (views)</label>
+  <label><input type="checkbox" id="optStats" checked> Число строк и размеры таблиц</label>
+  <label><input type="checkbox" id="optDeps" checked> Краткая сводка: в каких модулях упоминается таблица</label>
+  <label><input type="checkbox" id="optUsage"> Последнее обращение (нужен VIEW SERVER STATE)</label>
+  <label><input type="checkbox" id="optMods" checked> Процедуры, функции, триггеры + их связи с таблицами</label>
+  <label style="padding-left:22px"><input type="checkbox" id="optDefs" checked> Текст кода (сжатый) — просмотр, поиск, чтение/запись</label>
+  <div class="cap" style="margin-top:6px">Исключить схемы (через запятую)</div>
+  <input type="text" id="optExcl" value="tSQLt">
+  <button class="btnSolid acc" id="optApply" style="width:100%;justify-content:center">Пересобрать запрос</button>
+</div>
+

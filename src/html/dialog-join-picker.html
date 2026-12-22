@@ -1,0 +1,17 @@
+<div class="mdl" id="jpDlg"><div class="box">
+  <div class="bar"><b style="font-size:14px">⋈ JOIN по полю</b><span id="jpSrc"></span>
+    <label class="jpLbl">поле <select id="jpCol"></select></label>
+    <label class="jpLbl" title="Убрать квадратные скобки вокруг имён (останутся только там, где без них нельзя)"><input type="checkbox" id="jpNoBrk"> без [ ]</label>
+    <label class="jpLbl">тип <select id="jpType"><option>INNER</option><option selected>LEFT</option></select></label>
+    <button class="miniBtn" id="jpX" style="margin-left:auto">✕</button></div>
+  <div class="jpTgRow"><span class="m2">С чем соединить:</span><div id="jpTg" class="pchips"></div>
+    <span class="jpOtherBox"><input type="text" id="jpOther" placeholder="✎ другая таблица…" autocomplete="off"><select id="jpOtherCol" style="display:none"></select><button class="miniBtn" id="jpOtherAdd" style="display:none">＋</button></span></div>
+  <div id="jpGrid">
+    <section class="jpSec"><div class="jpHead" id="jpLH"></div><div class="jpBar"><input type="text" id="jpLF" placeholder="фильтр столбцов" autocomplete="off"><button data-q="L|all">все</button><button data-q="L|none">ничего</button><button data-q="L|def">по умолч.</button></div><div class="jpList" id="jpL"></div></section>
+    <section class="jpSec"><div class="jpHead" id="jpRH"></div><div class="jpBar"><input type="text" id="jpRF" placeholder="фильтр столбцов" autocomplete="off"><button data-q="R|all">все</button><button data-q="R|none">ничего</button><button data-q="R|def">по умолч.</button></div><div class="jpList" id="jpR"></div></section>
+    <section class="jpSec jpOut"><div class="jpHead"><b>SQL</b><span class="m2" id="jpInfo"></span></div><pre id="jpSql"></pre></section>
+  </div>
+  <div class="bar"><button class="btnSolid acc" id="jpQb">⌗ Добавить в конструктор</button><button class="btnGhost" id="jpCopy">⧉ Копировать SQL</button><button class="btnGhost" id="jpEd" title="Если SQL-редактор открыт и таблица уже в запросе — вставит только JOIN и выбранные столбцы">✎ В SQL-редактор</button>
+    <span class="m2">Наведите на таблицу или столбец — появится описание. 🔗 — поля соединения.</span></div>
+</div></div>
+<div id="jpTip"></div>

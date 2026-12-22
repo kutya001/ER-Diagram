@@ -1,0 +1,65 @@
+<div class="mdl" id="edDlg"><div class="box">
+  <div class="edTop">
+    <b class="edTitle">✎ SQL-редактор</b>
+    <div id="edTabs"></div><button class="edTabAdd" id="edNew" title="Новый скрипт (Ctrl+Alt+N)">＋</button>
+    <span class="edSp"></span>
+    <button class="miniBtn" id="edFromQb" title="Вставить запрос из конструктора в позицию курсора">⤓ Из конструктора</button>
+    <button class="miniBtn" id="edQb" title="Открыть конструктор запросов">⌗ Конструктор</button>
+    <button class="miniBtn" id="edJoin" title="JOIN по полю таблицы под курсором">⋈ JOIN</button>
+    <button class="miniBtn" id="edFmt" title="Форматировать (Ctrl+Shift+F); с выделением — только выделенное">⇶ Формат</button>
+    <button class="miniBtn" id="edFindBtn" title="Найти / заменить (Ctrl+F / Ctrl+H)">⌕ Найти</button>
+    <button class="miniBtn" id="edCopy" title="Копировать весь скрипт">⧉</button>
+    <button class="miniBtn" id="edDl" title="Скачать .sql">⤓ .sql</button>
+    <button class="miniBtn" id="edOpenF" title="Открыть .sql файл">📂</button><input type="file" id="edFile" accept=".sql,.txt" hidden>
+    <button class="miniBtn" id="edHelpBtn" title="Горячие клавиши">?</button>
+    <button class="miniBtn" id="edX" title="Закрыть (Esc) — скрипты сохраняются">✕</button>
+  </div>
+  <div id="edGrid">
+    <section id="edLeft">
+      <div class="edPH">Объекты БД<span class="m2" id="edObjCnt"></span></div>
+      <div class="edPS"><input type="text" id="edObjQ" placeholder="таблица, описание, колонка…" autocomplete="off"></div>
+      <div id="edObj"></div>
+      <div class="edHint">Двойной клик — вставить · перетащите в редактор · клик — подробности</div>
+    </section>
+    <section id="edMain">
+      <div id="edFindBar"><input type="text" id="edFq" placeholder="найти" autocomplete="off"><input type="text" id="edFr" placeholder="заменить на" autocomplete="off">
+        <label title="Учитывать регистр"><input type="checkbox" id="edFc"> Aa</label><span class="m2" id="edFn"></span>
+        <button class="miniBtn" id="edFp">↑</button><button class="miniBtn" id="edFx">↓</button><button class="miniBtn" id="edFr1">Заменить</button><button class="miniBtn" id="edFra">Все</button><button class="miniBtn" id="edFclose">✕</button></div>
+      <div id="edWrap"><div id="edScroll"><div id="edInner"><div id="edGut"></div><div id="edCodeBox"><div id="edCurLine"></div><pre id="edFind"></pre><pre id="edHl"></pre><textarea id="edTa" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea></div></div></div>
+        <div id="edAc"><div id="edAcL"></div><div id="edAcD"></div></div></div>
+      <div id="edStat"><span id="edPos">Стр 1, Стл 1</span><span id="edSelI"></span><span id="edStmt"></span><span class="edSp"></span>
+        <label title="Вставлять имена без квадратных скобок"><input type="checkbox" id="edNoBrk"> без [ ]</label>
+        <label title="При выборе таблицы после FROM/JOIN добавлять короткий псевдоним"><input type="checkbox" id="edAutoAl" checked> авто-псевдонимы</label>
+        <label title="Показывать подсказки во время ввода (Ctrl+Space — всегда)"><input type="checkbox" id="edAutoAc" checked> подсказки</label>
+        <label title="Ключевые слова в верхнем регистре при форматировании"><input type="checkbox" id="edUpper" checked> КЛЮЧ. СЛОВА</label></div>
+    </section>
+    <section id="edRight">
+      <div class="edRT"><button data-rt="obj" class="on">Объект</button><button data-rt="use">В скрипте</button><button data-rt="lint">Проверка <b id="edLintN"></b></button></div>
+      <div id="edRB"></div>
+    </section>
+  </div>
+</div></div>
+<div class="mdl" id="edHelp"><div class="box" style="width:min(760px,94vw)">
+  <div class="bar"><b style="font-size:15px">SQL-редактор: клавиши и возможности</b><button class="miniBtn" id="edHelpX" style="margin-left:auto">✕</button></div>
+  <div class="hGrid">
+    <div class="hSec"><h3>Подсказки</h3>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>Space</kbd></span><span>подсказки в любом месте</span></div>
+      <div class="hRow"><span>после FROM / JOIN</span><span>таблицы по имени и описанию; после JOIN — готовые соединения по FK</span></div>
+      <div class="hRow"><span><code>alias.</code></span><span>колонки таблицы с типами и описаниями</span></div>
+      <div class="hRow"><span>после EXEC</span><span>процедуры с параметрами</span></div>
+      <div class="hRow"><span><kbd>Tab</kbd> / <kbd>Enter</kbd></span><span>принять подсказку</span></div>
+      <div class="hRow"><span>sel, cnt, top, cte, tmp, tran…</span><span>шаблоны + <kbd>Tab</kbd></span></div>
+    </div>
+    <div class="hSec"><h3>Правка</h3>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>/</kbd></span><span>закомментировать строки</span></div>
+      <div class="hRow"><span><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></span><span>отступ выделенных строк</span></div>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>D</kbd></span><span>дублировать строку</span></div>
+      <div class="hRow"><span><kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd></span><span>переместить строку</span></div>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></span><span>форматировать</span></div>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>H</kbd></span><span>найти / заменить</span></div>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span><span>выделить текущий запрос (до «;» / GO)</span></div>
+      <div class="hRow"><span><kbd>Ctrl</kbd>+клик</span><span>по таблице — подробности справа</span></div>
+    </div>
+  </div>
+  <div class="m2">Наведите курсор на таблицу или колонку в коде — появится описание. Скрипты сохраняются в браузере автоматически.</div>
+</div></div>

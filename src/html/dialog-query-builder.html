@@ -1,0 +1,24 @@
+<div class="mdl" id="qbDlg"><div class="box">
+  <div class="bar" id="qbBar"><b style="font-size:14px;white-space:nowrap">⌗ Конструктор запросов</b>
+    <button class="miniBtn" id="qbSaved" title="Сохранённые запросы: сохранить текущий, открыть, удалить">☰ Запросы ▾</button><span id="qbName"></span><span id="qbInfo"></span><span style="flex:1"></span>
+    <button class="miniBtn" id="qbUndo" title="Отменить последнее изменение (Ctrl+Z)">↶ Отменить</button><button class="miniBtn" id="qbRedo" title="Повторить (Ctrl+Y)">↷</button>
+    <button class="miniBtn" id="qbPathBtn" title="Собрать запрос по пути между двумя таблицами">⇢ Путь A → B</button>
+    <button class="miniBtn" id="qbSet" title="Псевдонимы, комментарии, скобки, подзапросы">⚙ Настройки</button>
+    <button class="miniBtn warn" id="qbClear" title="Убрать все таблицы и условия">Очистить</button><button class="miniBtn" id="qbX" title="Закрыть (Esc) — запрос сохраняется">✕</button></div>
+  <div id="qbGrid">
+    <section id="qbLeft"><div class="qbSh">Таблицы и поля</div>
+      <div class="qbLs"><input type="text" id="qbAdd" placeholder="＋ добавить таблицу (имя или описание)" autocomplete="off"><input type="text" id="qbCF" placeholder="фильтр полей (имя / описание)" autocomplete="off"></div>
+      <div class="qbScr" id="qbTabs"></div>
+      <div class="qbHint">☑ — поле в результат · ⋯ или правый клик — фильтр, сортировка, итог</div></section>
+    <section id="qbMid"><div class="qbScr" id="qbMidScr"></div></section>
+    <section id="qbRight"><div id="qbStat"></div>
+      <div id="qbSqlBox"><div class="qbTool"><button id="qbToEd" title="Перенести запрос в SQL-редактор (если редактор открыт — вставить в позицию курсора)" class="pri">✎ В редактор</button><button id="qbCopy">⧉ Копировать</button><button id="qbDl">⤓ .sql</button><button id="qbGraph" title="Показать таблицы запроса на графе">◎ На графе</button><button id="qbFmt" title="Показывать описания полей комментариями в SQL">💬 Описания</button></div><pre id="qbSql"></pre></div>
+      <div id="qbAdvHead" title="Показать / скрыть советы по оптимизации"></div><div id="qbAdv"></div></section>
+  </div>
+  <div id="qbAc"></div>
+  <div class="pop" id="qbPop"></div>
+  <div class="pop" id="qbPathPop"><div class="cap">Запрос по пути между таблицами</div>
+    <div class="m2" style="white-space:normal;margin:4px 0 8px">Укажите две таблицы — конструктор найдёт кратчайшую цепочку связей и добавит все соединения.</div>
+    <input type="text" id="qbA" placeholder="от — таблица или описание" autocomplete="off"><input type="text" id="qbB" placeholder="до — таблица или описание" autocomplete="off">
+    <button class="miniBtn acc" id="qbGo">Построить</button></div>
+</div></div>

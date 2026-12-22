@@ -1,0 +1,38 @@
+/* ===== левая панель, верхняя панель, уведомления (аудит интерфейса) ===== */
+#side{position:relative;width:var(--sideW,314px);min-width:0}
+#side.off{width:0!important;border-right:0;overflow:visible}#side.off>*:not(#sideOpen){display:none!important}
+#sideRz{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:25}#sideRz:hover,#sideRz.on{background:linear-gradient(90deg,transparent 3px,var(--acc) 3px,var(--acc) 5px,transparent 5px)}
+#sideOpen{display:none;position:absolute;left:8px;top:10px;z-index:26;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:var(--sh);font-size:14px;color:#46586a}
+#side.off #sideOpen{display:block}#sideOpen:hover{border-color:var(--acc);color:var(--acc)}
+.sideTop{display:flex;gap:6px;align-items:center;padding:10px 10px 8px}
+.qBox{flex:1;min-width:0;display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}.qBox:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px #ff5a2a22}
+.qBox #q{flex:1;min-width:0;width:auto;border:0!important;box-shadow:none!important;outline:0;background-color:transparent;padding:8px 6px 8px 32px;font-size:12.5px;border-radius:0}
+.qBox #scopeSel{flex:none;width:auto;max-width:112px;border:0;border-left:1px solid var(--line);border-radius:0;background:#f7f9fb;padding:8px 4px;font:600 10.5px var(--body);color:#5b6b7b;cursor:pointer}
+#sideTog{flex:none;width:28px;height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#6b7a89;font-size:13px}#sideTog:hover{border-color:var(--acc);color:var(--acc)}
+.sideTabs{padding:0 10px 8px}.sideTabs #tabPhys{display:none}
+.trow{height:54px;padding:0 10px}.trow .rw{display:none}
+#side.dense .trow{height:30px}#side.dense .trow .st,#side.dense .trow .ds{display:none}#side.dense .trow .rw{display:block}#side.dense .trow .tc{flex-direction:row}
+.sideFoot{flex-wrap:nowrap;overflow:hidden}.sideFoot .cnt{white-space:nowrap}#trDense{margin-left:auto;white-space:nowrap}
+.phHead{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:#f7f9fb;font-size:12.5px;flex:none}
+#viewPop #labSeg{display:inline-flex;border-color:#ffffff30}#viewPop #labSeg button{background:transparent;color:#c9d6e2}#viewPop #labSeg button.on{background:#fff;color:var(--ink)}
+#vpPhys{margin-top:10px;width:100%;border:1px solid #ffffff30;background:#ffffff10;color:#e8edf2;border-radius:8px;padding:7px 10px;font:600 12px var(--body);text-align:left}#vpPhys:hover{border-color:var(--acc);color:#fff}
+/* верхняя панель: ничего не уходит за экран */
+#topbar{gap:8px;min-width:0}#topbar .btn{flex:none;white-space:nowrap}#topbar .tbSep{flex:none}
+#dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1680px){.brand em{display:none}#btnPng{display:none}}
+@media (max-width:1560px){#btnPal,#btnRelayout{display:none}#dbMeta{display:none}}
+@media (max-width:1440px){#btnDemo{display:none}.tbL2{display:none}#topbar .tbSep{display:none}}
+@media (max-width:1300px){#btnSqlView .tbL,#btnFit .tbL{display:none}#topbar{gap:6px;padding:0 10px}#topbar .btn{padding-left:9px;padding-right:9px}}
+@media (max-width:1160px){.brand>div:last-child{display:none}#btnEd .tbL,#btnQb .tbL,#btnTbl .tbL{display:none}}
+/* уведомления — в углу, не поверх рабочей области */
+#toasts{left:16px;right:auto;bottom:44px;transform:none;align-items:flex-start;max-width:min(460px,70vw);pointer-events:none}#toasts .toast{pointer-events:auto}
+.firstHint{white-space:normal;line-height:1.45}.firstHint>span{min-width:0}
+@media (max-width:1520px){#statusBar .hintK{display:none}}#statusBar{white-space:nowrap;overflow:hidden}
+/* элементы сцены не прячутся под открытой карточкой таблицы */
+#hud,#zoomLbl,#mmWrap,#erdBar{transition:right .3s,max-width .3s}
+#stage:has(#insp.open) #hud,#stage:has(#minsp.open) #hud{right:406px}#stage:has(#insp.open) #zoomLbl,#stage:has(#minsp.open) #zoomLbl{right:452px}
+#stage:has(#insp.open) #mmWrap,#stage:has(#minsp.open) #mmWrap{right:406px}
+#stage:has(#insp.open) #erdBar,#stage:has(#minsp.open) #erdBar{max-width:calc(100% - 430px)}
+@media (max-width:1400px){#stage:has(#insp.open) #mmWrap,#stage:has(#minsp.open) #mmWrap{display:none!important}}
+.clrL{display:inline-flex;gap:4px;align-items:center;font:600 10.5px var(--body);color:var(--mut);text-transform:none;letter-spacing:0;cursor:pointer}
+#tblColor{width:26px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}

@@ -1,0 +1,15 @@
+node_modules/
+test-results/
+
+# Личные настройки Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Репозиторий публичный: выгрузки схем реальных баз сюда не попадают
+dumps/
+/*.json
+!/package.json
+!/package-lock.json
+!/.mcp.json
+*.bak
+.env*

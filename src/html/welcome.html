@@ -1,0 +1,55 @@
+<!-- ============ WELCOME / SQL ============ -->
+<section class="screen on" id="scrWelcome">
+  <div id="welcome">
+    <div class="wHead">
+      <div class="kick">SQL Server → JSON → ERD</div>
+      <h1>Разберитесь в базе на <i>5&nbsp;000 таблиц</i> за пару минут</h1>
+      <p>Один запрос выгружает метаданные БД в JSON. ERD Studio строит по нему интерактивный граф связей — схемы, внешние ключи, типы данных, ваши заметки. Всё работает локально в браузере, данные никуда не отправляются.</p>
+      <div class="pipe">
+        <div class="p"><b>01</b> SQL-запрос</div><span class="ar">→</span>
+        <div class="p"><b>02</b> Выполнить в SSMS</div><span class="ar">→</span>
+        <div class="p"><b>03</b> metadata.json</div><span class="ar">→</span>
+        <div class="p"><b>04</b> Граф-карта БД</div>
+      </div>
+    </div>
+
+    <div class="wGrid">
+      <div>
+        <div class="card sqlCard">
+          <h3><span class="n">1</span> Скопируйте и выполните запрос <button class="btnGhost" id="btnOpts" style="margin-left:auto;padding:4px 10px;font-size:11px">⚙ параметры</button></h3>
+          <div class="sqlWrap"><textarea id="sqlBox" readonly wrap="off" spellcheck="false"></textarea></div>
+          <div class="sqlBar">
+            <button class="btnSolid acc" id="btnCopy">⧉ Копировать SQL</button>
+            <button class="btnGhost" id="btnDlSql">↓ .sql файл</button>
+            <span class="hint" id="sqlHint">read-only · sys.* · FOR JSON</span>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="num">1</div><div><b>Откройте вашу БД в SSMS или Azure Data Studio</b><p>Запрос только читает метаданные — никаких изменений в базе.</p></div></div>
+          <div class="step"><div class="num">2</div><div><b>Включите вывод результата в файл</b><p><kbd>Query</kbd> → <kbd>Results To</kbd> → <kbd>File</kbd> (или <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>). Иначе SSMS обрежет длинный JSON на 64К символов. Альтернатива: <span class="mono" style="font-size:11px">sqlcmd -S сервер -d база -i q.sql -o meta.json -y 0</span></p></div></div>
+          <div class="step"><div class="num">3</div><div><b>Выполните запрос и сохраните результат как .json</b><p>Объём ≈ 1–3 КБ на таблицу: 5 000 таблиц ≈ 10–15 МБ — обрабатывается за секунды. Процедуры и функции с текстом кода (сжатым) добавляют ≈1–2 КБ на модуль; отключается в «Параметрах».</p></div></div>
+          <div class="step"><div class="num">4</div><div><b>Перетащите файл сюда — граф построится автоматически</b><p>Заметки к таблицам и полям сохраняются в браузере и выгружаются в отдельный файл.</p></div></div>
+        </div>
+      </div>
+
+      <div class="dropCol">
+        <div id="drop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <b>Перетащите metadata.json</b>
+          <span>или кликните, чтобы выбрать файл</span>
+        </div>
+        <button class="btnSolid teal" id="btnDemo2" style="justify-content:center;padding:11px">▶ Посмотреть на демо-базе (14 таблиц)</button>
+        <div class="warnBox"><b>⚠ Про большие базы</b>При &gt;20 000 колонок снимите галку «Число строк и размеры» в параметрах запроса — это ускорит его выполнение. Заметки и настройки живут в вашем браузере (localStorage) и в файле экспорта.</div>
+        <div class="card featList">
+          <h3>Что вы получите</h3>
+          <div class="fi"><i style="background:#f04e23"></i><div><b>Граф связей таблиц</b> <span>— FK-отношения со стрелками «многие → один», агрегация параллельных связей</span></div></div>
+          <div class="fi"><i style="background:#0f8b8d"></i><div><b>Цветовые режимы</b> <span>— по схемам, по доминирующему типу данных, по объёму строк, по связанности</span></div></div>
+          <div class="fi"><i style="background:#d9a514"></i><div><b>Инспектор таблицы</b> <span>— колонки с типами, PK/FK/UQ, значения по умолчанию, каскадные правила</span></div></div>
+          <div class="fi"><i style="background:#7a4fd0"></i><div><b>Заметки</b> <span>— описания таблиц и полей, свои цвета, экспорт/импорт аннотаций</span></div></div>
+          <div class="fi"><i style="background:#182430"></i><div><b>Производительность</b> <span>— canvas + пространственная сетка: 5 000 узлов без тормозов</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+

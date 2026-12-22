@@ -1,0 +1,41 @@
+/* ===== graph screen ===== */
+#scrGraph{position:relative}
+#side{width:314px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:20}
+.sideTop{padding:12px 12px 8px}
+#q{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 12px 8px 32px;font-size:13px;outline:none;
+  background:#f4f6f9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235b6b7b' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='M9.5 9.5L13 13'/%3E%3C/svg%3E") 10px 50% no-repeat;
+  transition:.15s}
+#q:focus{border-color:var(--acc);background-color:#fff;box-shadow:0 0 0 3px rgba(240,78,35,.14)}
+.sideTabs{display:flex;gap:4px;padding:8px 12px 10px;border-bottom:1px solid var(--line)}
+.sideTabs button{flex:1;border:1px solid var(--line);background:#f4f6f9;border-radius:8px;padding:6px;font-size:12px;font-weight:700;color:var(--mut);transition:.15s}
+.sideTabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.sidePane{flex:1;overflow:auto;display:none;flex-direction:column;min-height:0}
+.sidePane.on{display:flex}
+#schemaList{padding:8px}
+.schRow{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:.12s;font-size:12.5px}
+.schRow:hover{background:#f1f4f8}
+.schRow .dot{width:11px;height:11px;border-radius:3.5px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.schRow .nm{font-family:var(--mono);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schRow .cnt{margin-left:auto;font:600 10.5px var(--mono);color:var(--mut);background:#eef2f6;border-radius:5px;padding:2px 6px}
+.schRow .eye{border:0;background:none;color:#9aa8b6;padding:2px 4px;border-radius:6px;font-size:13px}
+.schRow .eye:hover{background:#e3e9ef;color:var(--ink)}
+.schRow.off{opacity:.42}
+.schRow.off .nm{text-decoration:line-through}
+.schBar{display:flex;gap:6px;padding:2px 8px 10px}
+.schBar button{flex:1;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px;font-size:11px;font-weight:700;color:var(--mut)}
+.schBar button:hover{border-color:var(--ink);color:var(--ink)}
+.legendBox{margin:auto 8px 8px;border-top:1px dashed var(--line);padding-top:9px}
+.legendBox .cap{font:700 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);padding:0 8px 6px}
+.lgRow{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:2.5px 8px;color:#33424f}
+.lgRow .sw{width:12px;height:12px;border-radius:3.5px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+#tableListWrap{flex:1;overflow:auto;position:relative;min-height:0}
+.trow{display:flex;align-items:center;gap:8px;padding:0 12px;height:60px;cursor:pointer;border-bottom:1px solid #f0f3f6;font-size:12.5px}
+.trow:hover{background:#f4f7fa}
+.trow.sel{background:#fff1ec;box-shadow:inset 3px 0 0 var(--acc)}
+.trow .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.trow .nm{font-family:var(--mono);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .vw{font:700 9px var(--mono);color:#fff;background:var(--acc2);border-radius:4px;padding:1px 4px;flex:none}
+.trow .rw{margin-left:auto;font:500 10.5px var(--mono);color:var(--mut);flex:none}
+.sideFoot{border-top:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;align-items:center;font:600 10.5px var(--mono);color:var(--mut);background:#f7f9fb}
+.sideFoot .cnt{background:#e8edf2;border-radius:5px;padding:2px 7px}
+

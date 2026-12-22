@@ -1,0 +1,139 @@
+<!-- ============ GRAPH ============ -->
+<section class="screen" id="scrGraph">
+  <aside id="side">
+    <div id="sideRz" title="Потяните, чтобы изменить ширину панели · двойной клик — ширина по умолчанию"></div><button id="sideOpen" title="Показать панель ( [ )">☰</button>
+    <div class="sideTop"><div class="qBox"><input id="q" type="text" placeholder="Поиск таблицы…  ( / )" autocomplete="off">
+      <select id="scopeSel" title="Где искать"><option value="nd">имя + описание</option><option value="n">только имя</option><option value="d">описания и заметки</option><option value="all">везде + колонки</option></select></div>
+      <button id="sideTog" title="Свернуть панель ( [ )">‹</button></div>
+    <div class="sideTabs">
+      <button id="tabTables" class="on">Таблицы</button><button id="tabCode" title="Процедуры, функции, триггеры, view">Код</button>
+      <button id="tabSchemas">Схемы</button><button id="tabPhys">Физика</button><button id="tabAn">Анализ</button>
+    </div>
+    <div class="sidePane on" id="paneTables">
+      <details class="fltDet"><summary>Фильтры и сортировка <span id="fltAct"></span></summary>
+      <div class="flt">
+        <span>Строки</span><input type="number" id="fRmin" placeholder="от" min="0"><input type="number" id="fRmax" placeholder="до" min="0">
+        <span>Колонки</span><input type="number" id="fCmin" placeholder="от" min="0"><input type="number" id="fCmax" placeholder="до" min="0">
+        <span>Связи</span><input type="number" id="fLmin" placeholder="от" min="0"><input type="number" id="fLmax" placeholder="до" min="0">
+        <span>Сорт.</span><select id="fSort"><option value="rows">по строкам</option><option value="cols">по колонкам</option><option value="deg">по связям</option><option value="name">по имени</option></select><select id="fDir"><option value="-1">↓ убыв.</option><option value="1">↑ возр.</option></select>
+        <div class="fx"><label><input type="checkbox" id="fNote"> с заметками</label><label><input type="checkbox" id="fStar"> ★</label><button class="miniBtn" id="fReset" style="margin-left:auto">сброс</button></div>
+      </div></details>
+      <div id="focusBar"><span id="fbTxt"></span><button class="miniBtn" id="fbX" style="margin-left:auto">✕ сбросить</button></div>
+      <div id="tableListWrap"><div id="tableListScroll" style="position:relative;overflow:auto;height:100%"></div></div>
+    </div>
+    <div class="sidePane" id="paneCode">
+      <div class="mTop"><input type="text" id="mQ" placeholder="Поиск: процедура, описание, таблица…" autocomplete="off"><label title="Искать и в тексте кода"><input type="checkbox" id="mInCode"> в коде</label></div>
+      <div class="pchips" id="mTypes"><span class="pchip on" data-t="">все</span><span class="pchip" data-t="P">процедуры</span><span class="pchip" data-t="F">функции</span><span class="pchip" data-t="TR">триггеры</span><span class="pchip" data-t="V">view</span></div>
+      <div class="mRow2"><select id="mFlt" title="Фильтр"></select><select id="mSort" title="Сортировка"><option value="name">по имени</option><option value="tabs">по числу таблиц</option><option value="w">пишут больше всего</option><option value="by">чаще вызываются</option><option value="md">недавно изменены</option><option value="size">по размеру кода</option></select></div>
+      <div id="mInfo"></div>
+      <div id="modEmpty">В этой выгрузке нет процедур и функций.<br>Откройте SQL-запрос → «Параметры» и включите<br><b>«Процедуры, функции, триггеры»</b>, затем выгрузите JSON заново.<br><button class="miniBtn" id="mGoSql" style="margin-top:8px">Открыть SQL-запрос</button></div>
+      <div id="modList"></div>
+    </div>
+    <div class="sidePane" id="paneSchemas">
+      <div class="schBar"><button id="schAll">Показать все</button><button id="schNone">Скрыть все</button></div>
+      <div id="schemaList"></div>
+      <div class="legendBox"><div class="cap" id="legendCap">Легенда</div><div id="legend"></div></div>
+    </div>
+    <div class="sidePane" id="panePhys"><div class="phHead"><button class="miniBtn" id="phBack">← К таблицам</button><b>Физика раскладки графа</b></div><div id="phBox"></div></div>
+    <div class="sidePane" id="paneAn"><div id="anBox">
+      <details open class="anSec"><summary>Догадки о связях <span id="impCnt" class="m2"></span></summary>
+        <div class="anRow">от <select id="impMin"><option value=".6">60%</option><option value=".75" selected>75%</option><option value=".9">90%</option></select><button class="miniBtn" id="impRun">Найти</button><button class="miniBtn" id="impAll">Принять все ≥90%</button></div>
+        <div id="impList" style="height:240px;overflow:auto;margin-top:4px"></div>
+        <div class="m2" style="padding:4px 12px">Принятые связи рисуются пунктиром и участвуют в графе, ERD и поиске пути.</div>
+        <div id="virtList"></div>
+      </details>
+      <details class="anSec"><summary>Путь между таблицами</summary>
+        <div class="anRow"><input id="pA" list="dlKeys" placeholder="Откуда (A)"><input id="pB" list="dlKeys" placeholder="Куда (B)"></div>
+        <div class="anRow"><button class="miniBtn" id="pGo">Найти путь</button><button class="miniBtn" id="pShow">Показать</button><button class="miniBtn" id="pCopy">Копировать SQL</button><button class="miniBtn" id="pEd">✎ В редактор</button><label style="display:flex;gap:3px;align-items:center;font-weight:600;white-space:nowrap" title="Без квадратных скобок вокруг имён"><input type="checkbox" id="pNoBrk"> без [ ]</label><button class="miniBtn" id="pQb">⌗ В конструктор</button></div>
+        <div id="pOut" class="m2" style="padding:4px 12px"></div><textarea id="pSql" readonly></textarea>
+      </details>
+      <datalist id="dlKeys"></datalist>
+      <details class="anSec"><summary>Отчёты по базе</summary><div id="repBtns" class="pchips"></div><div id="repHead" class="anRow"></div><div id="repList" style="max-height:300px;overflow:auto"></div></details>
+      <details class="anSec"><summary>Группы таблиц</summary><div class="anRow"><button class="miniBtn" id="grPre">По префиксу имён</button><button class="miniBtn" id="grCmp">По связности</button></div><div id="grList" style="max-height:260px;overflow:auto"></div></details>
+      <details class="anSec"><summary>Рабочие наборы</summary><div class="anRow"><input id="wsName" placeholder="Название набора"><button class="miniBtn" id="wsSave">Сохранить</button></div><div id="wsList"></div></details>
+      <details class="anSec"><summary>Теги и документация</summary><div id="tagList" class="pchips" style="padding-top:4px"></div>
+        <div class="anRow"><button class="miniBtn" id="docMd">⤓ Markdown</button><button class="miniBtn" id="docSql">⤓ SQL описаний</button></div>
+        <div class="m2" style="padding:2px 12px">SQL создаёт/обновляет MS_Description для ваших описаний — описания попадут обратно в БД.</div></details>
+    </div></div>
+    <div class="sideFoot">
+      <span class="cnt" id="fTables" style="cursor:pointer" title="Открыть список всех таблиц">0 таблиц</span>
+      <span class="cnt" id="fCols">0 колонок</span>
+      <span class="cnt" id="fFks">0 FK</span><button class="miniBtn" id="trDense" title="Компактный список: одна строка на таблицу">≡ компактно</button>
+    </div>
+  </aside>
+
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="zoomLbl">100%</div>
+    <div id="hud">
+      <button class="hudBtn" id="hudIn" title="Приблизить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="hudBtn" id="hudOut" title="Отдалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+      <button class="hudBtn" id="hudFit" title="Вписать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div id="erdBar"><b style="color:var(--ink)">ERD</b>
+      Раскладка <select id="eLay"><option value="LR">родители → дети</option><option value="RL">дети → родители</option><option value="TB">родители сверху</option><option value="BT">родители снизу</option></select>
+      Поля <select id="eCols"><option value="14">14</option><option value="40">все (до 40)</option><option value="0">только ключи</option></select>
+      Линии <select id="eLine"><option value="0">кривые</option><option value="1">ломаные</option></select>
+      <button id="eRebuild">⟳ Раскладка</button><button id="eExp">⤓ Экспорт</button><button id="eAdd">＋ выбранную</button><button id="eClear">Очистить</button><span id="eInfo"></span><span id="eLeg"></span></div>
+    <div id="locChip"><b id="locNm"></b><span class="lh">соседи:</span><select id="locD" title="Сколько шагов связей показывать вокруг"><option value="0">только эти</option><option value="1">+1 шаг</option><option value="2">+2 шага</option><option value="3">+3 шага</option><option value="4">+4 шага</option></select><select id="locDir"><option value="all">все связи</option><option value="up">родители ↖</option><option value="dn">дети ↙</option></select><button id="locX" title="Esc">✕ Показать всю базу</button></div>
+    <div id="mmWrap"><span class="cap">Карта</span><canvas id="mm"></canvas></div>
+    <button id="chipHidden"></button>
+    <div id="statusBar">
+      <span>БД: <b id="stDb">—</b></span>
+      <span>узлов: <b id="stN">0</b></span>
+      <span>связей: <b id="stE">0</b></span>
+      <span class="ph"><span id="phDot"></span><span id="phTxt">физика: —</span></span>
+      <span class="hintK">клик — выбрать · ПКМ — меню · <kbd>/</kbd> поиск · <kbd>F</kbd> вписать · <kbd>Esc</kbd> сброс · <kbd>?</kbd> справка</span>
+    </div>
+
+    <aside id="insp">
+      <div class="inspHead">
+        <div class="crumbs"><span class="schTag" id="iSchema">dbo</span><span id="iTypeCrumb"></span></div>
+        <h2 id="iName">—</h2>
+        <div class="sub" id="iBadges"></div>
+        <div class="inspAct"><button class="miniBtn pri" id="bLoc" title="Показать только эту таблицу и её соседей">◎ Окрестность</button><button class="miniBtn" id="bErd" title="ERD этой таблицы с соседями">▦ ERD</button><button class="miniBtn" id="bJoin" title="Соединить с другой таблицей по полю">⋈ JOIN</button><button class="miniBtn" id="bQb">⌗ В запрос</button><button class="miniBtn" id="bCode" title="Процедуры и функции, которые работают с таблицей">⇄ Код</button><button class="miniBtn" id="bPin">📌</button></div>
+        <button id="inspClose" title="Закрыть (Esc)">✕</button>
+      </div>
+      <div class="inspBody">
+        <div class="sec">
+          <h4>Описание · заметка <span class="sp"><button class="miniBtn" id="btnStar">☆ отметить</button> <label class="clrL" title="Свой цвет узла на графе">цвет <input type="color" id="tblColor"></label></span><button class="miniBtn warn" id="btnHideNode">скрыть узел</button></h4>
+          <div id="iExtra" style="padding:0 16px 8px;font-size:12px;color:var(--mut);line-height:1.6"></div>
+          <textarea class="descTa" id="iDesc" rows="2" placeholder="Назначение таблицы… (сохраняется автоматически)"></textarea>
+          <textarea class="descTa" id="iNote" rows="2" placeholder="Заметка: вопросы, TODO, выводы…"></textarea>
+          <input type="text" id="iTags" class="descTa" style="margin-bottom:8px;height:auto" placeholder="теги через запятую: оплата, legacy">
+        </div>
+        <div class="sec">
+          <h4>Колонки <span class="cnt" id="iColCnt">0</span><span class="sp"><select id="nbSel" title="Отображение соседей на графе"><option value="all">все соседи</option><option value="up">только родители</option><option value="dn">только дети</option></select></span></h4>
+          <div id="colList"></div>
+        </div>
+        <div class="sec"><h4>Ссылается на (родители) <span class="cnt" id="iUpCnt">0</span></h4><div id="iUp"></div></div>
+        <div class="sec"><h4>На неё ссылаются (дети) <span class="cnt" id="iDnCnt">0</span></h4><div id="iDn"></div></div>
+        <div class="sec"><h4>Уникальные индексы <span class="cnt" id="iIxCnt">0</span></h4><div id="iIx"></div></div>
+        <div class="sec" id="iModSec" style="display:none"><h4>Код: процедуры, функции <span class="cnt" id="iModCnt">0</span></h4><div class="iModBar"><span id="iModSum"></span><button class="miniBtn" id="iModDep" title="Диаграмма: кто использует таблицу">⇄ Зависимости</button></div><div id="iMods"></div></div>
+      </div>
+    </aside>
+    <aside id="minsp">
+      <div class="inspHead">
+        <div class="crumbs"><span class="schTag" id="mSchema">dbo</span><span id="mType"></span></div>
+        <h2 id="mName">—</h2>
+        <div class="sub" id="mBadges"></div>
+        <button id="minspClose" title="Закрыть (Esc)">✕</button>
+      </div>
+      <div class="inspBody">
+        <div class="sec"><h4>Описание · заметка</h4>
+          <div id="mExtra"></div>
+          <textarea class="descTa" id="mDescTa" rows="2" placeholder="Назначение процедуры / функции… (сохраняется автоматически)"></textarea>
+          <textarea class="descTa" id="mNoteTa" rows="2" placeholder="Заметка: где вызывается, вопросы, TODO…"></textarea>
+          <div class="mBtns"><button class="miniBtn" id="mBtnCode">{ } Код</button><button class="miniBtn" id="mBtnDep">⇄ Зависимости</button><button class="miniBtn" id="mBtnGraph">◎ Таблицы на графе</button><button class="miniBtn" id="mBtnErd">▦ ERD таблиц</button><button class="miniBtn" id="mBtnTpl" title="EXEC / SELECT с параметрами">⧉ Шаблон вызова</button></div>
+        </div>
+        <div class="sec"><h4>Параметры <span class="cnt" id="mPrmCnt">0</span></h4><div id="mPrm"></div></div>
+        <div class="sec"><h4>Таблицы <span class="cnt" id="mTabCnt">0</span><span class="sp" style="letter-spacing:0;text-transform:none;font-weight:600">R — чтение · W — запись</span></h4><div id="mTabs"></div></div>
+        <div class="sec"><h4>Вызывает <span class="cnt" id="mCallCnt">0</span></h4><div id="mCalls"></div></div>
+        <div class="sec"><h4>Вызывается из <span class="cnt" id="mByCnt">0</span></h4><div id="mBy"></div></div>
+        <div class="sec" id="mOtherSec"><h4>Прочие ссылки</h4><div id="mOther"></div></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div id="tip"></div>

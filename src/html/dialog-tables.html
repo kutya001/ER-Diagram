@@ -1,0 +1,12 @@
+<div class="mdl" id="tblDlg"><div class="box">
+  <div class="bar"><b style="font-size:14px">☷ Все таблицы</b><span class="m2" id="tdInfo"></span>
+    <input type="text" id="tdQ" placeholder="Поиск: имя, описание, заметка, колонка…" style="flex:1;min-width:180px" autocomplete="off">
+    <select id="tdSch" title="Схема"></select><select id="tdKind" title="Тип объекта"><option value="">таблицы и view</option><option value="U">только таблицы</option><option value="V">только view</option></select>
+    <label><input type="checkbox" id="tdNoDesc"> без описания</label><label><input type="checkbox" id="tdNoPk"> без PK</label><label><input type="checkbox" id="tdNote"> с заметкой</label>
+    <button class="miniBtn" id="tdX" style="margin-left:auto" title="Закрыть (Esc)">✕</button></div>
+  <div id="tdGrp"><span class="m2">Группировка:</span><div id="tdGrpChips"></div>
+    <button class="miniBtn" id="tdColsBtn" title="Какие столбцы показывать">Столбцы ▾</button><button class="miniBtn" id="tdExpAll" title="Показать колонки всех таблиц списка">▸ Раскрыть все</button><button class="miniBtn" id="tdColAll">▾ Свернуть все</button>
+    <button class="miniBtn" id="tdCsv" title="Выгрузить список в текущем виде: фильтры, порядок и набор столбцов">⤓ CSV</button><button class="miniBtn" id="tdCsv2" title="Выгрузить таблицы вместе с их колонками">⤓ CSV + колонки</button><button class="miniBtn warn" data-a="vreset" title="Вернуть порядок и ширину столбцов, убрать группировку и фильтры столбцов">↺ Сбросить вид</button></div>
+  <div id="tdScroll"><div id="tdHead"></div><div id="tdBox"></div><div id="tdFoot"></div></div>
+  <div class="m2">Заголовок: клик — сортировка (Shift — по нескольким), ▾ — фильтр и итог, край — ширина, перетаскивание — порядок и группировка · ▸ — колонки таблицы · клик по имени — открыть в графе · описания, заметки и теги редактируются в ячейках</div>
+  <div class="pop" id="tdColMenu"></div></div></div>

@@ -1,0 +1,22 @@
+/* ===== UX: панель «Вид», справка, подсказки ===== */
+#viewPop{position:fixed;z-index:120;display:none;background:var(--dark);border:1px solid #ffffff22;border-radius:12px;padding:12px 14px 10px;box-shadow:0 18px 50px -14px #000c;min-width:330px}
+#viewPop.on{display:block;animation:popIn .16s both}
+#viewPop .vpCap{font:700 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#7f93a7;margin:8px 0 6px}#viewPop .vpCap:first-child{margin-top:0}
+#viewPop #modeSeg,#viewPop #sizeSeg{display:inline-flex}#viewPop .vpChips{display:flex;gap:6px;flex-wrap:wrap}
+#viewPop .vpHint{font-size:11px;color:#7f93a7;margin-top:10px;line-height:1.4}
+#btnHelp{width:34px;justify-content:center;font-weight:800}
+#helpDlg .box{width:min(980px,96vw);max-height:90vh;overflow:auto;gap:12px}
+.hGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px}@media(max-width:800px){.hGrid{grid-template-columns:1fr}}
+.hSec h3{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin:4px 0 6px}
+.hRow{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-bottom:1px solid #f0f3f6;font-size:12.5px}.hRow>span:first-child{flex:none;width:150px;font:600 11.5px var(--mono);color:#33424f}
+.hRow kbd,.hintK kbd{font:700 10px var(--mono);background:#eef2f6;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#33424f}
+.inspAct{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}.inspAct .miniBtn{padding:4px 9px}
+.inspAct .miniBtn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.inspAct .miniBtn.pri:hover{background:#2a3b4d;color:#fff}
+#locChip{box-shadow:0 10px 30px -10px #000a}#locChip select{border-radius:6px}#locChip #locX{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:3px 9px;font-weight:700;cursor:pointer}
+#locChip .lh{color:#9fb0c0;font-size:11px}
+.firstHint{position:absolute;left:50%;top:14px;transition:top .2s;transform:translateX(-50%);z-index:14;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:12.5px;box-shadow:var(--sh);display:flex;gap:10px;align-items:center;max-width:92%}
+.firstHint b{color:var(--acc)}.firstHint button{border:0;background:transparent;color:var(--mut);font-size:15px;cursor:pointer}
+
+/* закрытые панели не должны получать фокус и прокручивать сцену */
+#insp,#minsp{visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
+#insp.open,#minsp.open{visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}

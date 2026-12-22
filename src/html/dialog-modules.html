@@ -1,0 +1,19 @@
+<div class="mdl" id="depDlg"><div class="box">
+  <div class="bar"><b style="font-size:14px">⇄ Зависимости кода</b><span id="depRoot"></span>
+    <label>Глубина <select id="depDepth"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <select id="depDir"><option value="both">в обе стороны</option><option value="down">что использует →</option><option value="up">← кто использует</option></select>
+    <label><input type="checkbox" data-sh="t" checked>таблицы</label><label><input type="checkbox" data-sh="P" checked>процедуры</label><label><input type="checkbox" data-sh="F" checked>функции</label><label><input type="checkbox" data-sh="TR" checked>триггеры</label><label><input type="checkbox" data-sh="V" checked>view</label>
+    <label title="Показывать только связи, где модуль пишет в таблицу"><input type="checkbox" id="depW">только запись</label>
+    <button class="miniBtn" id="depFit" title="Вписать">⤢ Вписать</button><button class="miniBtn" id="depDl">⤓ SVG</button><button class="miniBtn" id="depX" style="margin-left:auto">✕</button></div>
+  <div id="depBody"><div id="depWrap"><svg id="depSvg"></svg>
+    <div id="depLegend"><span><i style="background:#0f8b8d"></i>чтение</span><span><i style="background:#e0452c"></i>запись</span><span><i style="background:#d97a12"></i>чтение+запись</span><span><i style="background:#5b6b7b"></i>вызов</span><span><i style="background:#c8316e"></i>триггер</span><span><i style="background:#9aa8b6"></i>ссылка</span></div></div>
+    <div id="depSide"></div></div>
+  <div class="m2" id="depInfo"></div>
+</div></div>
+<div class="mdl" id="codeDlg"><div class="box">
+  <div class="bar"><span class="mty" id="cdType">PROC</span><b id="cdName"></b><span class="m2" id="cdInfo"></span>
+    <input type="text" id="cdQ" placeholder="поиск в коде (Enter — далее)" autocomplete="off"><span class="m2" id="cdCnt"></span><button class="miniBtn" id="cdPrev" title="Предыдущее">↑</button><button class="miniBtn" id="cdNext" title="Следующее">↓</button>
+    <button class="miniBtn" id="cdEd" title="Открыть текст в SQL-редакторе">✎ В редактор</button><button class="miniBtn" id="cdCopy">⧉ Копировать</button><button class="miniBtn" id="cdDl">⤓ .sql</button><button class="miniBtn" id="cdDep">⇄ Зависимости</button><button class="miniBtn" id="cdX">✕</button></div>
+  <div id="cdScroll"><pre id="cdLn"></pre><pre id="cdCode"></pre></div>
+  <div class="m2">Подчёркнутые имена — таблицы и модули из выгрузки: клик открывает их.</div>
+</div></div>
