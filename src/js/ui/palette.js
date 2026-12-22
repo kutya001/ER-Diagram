@@ -25,10 +25,10 @@ palL.addEventListener('click',e=>{const r=e.target.closest('.pit');if(!r||r.data
 palEl.addEventListener('mousedown',e=>{if(e.target===palEl)palClose()});
 $('#btnPal').onclick=palOpen;
 addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palEl.classList.contains('on')?palClose():palOpen();return}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&isKey(e,'K')){e.preventDefault();palEl.classList.contains('on')?palClose():palOpen();return}
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.shiftKey){e.preventDefault();undo()}
-  else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo()}});
+  if((e.ctrlKey||e.metaKey)&&isKey(e,'Z')&&!e.shiftKey){e.preventDefault();undo()}
+  else if((e.ctrlKey||e.metaKey)&&(isKey(e,'Y')||(isKey(e,'Z')&&e.shiftKey))){e.preventDefault();redo()}});
 /* ---- меню «ещё» ---- */
 $('#btnMore').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showCtx(r.left,r.bottom+4,[
   {t:'☷ Список всех таблиц…',s:'T',f:tdOpen},{t:'⌗ Конструктор запросов…',s:'Q',f:()=>qbOpen()},'-',{h:'Экспорт'},{t:'Экспорт ERD: Mermaid / DBML / SVG / PNG…',f:openExport},{t:'Снимок вида (PNG)',f:()=>$('#btnPng').click()},'-',

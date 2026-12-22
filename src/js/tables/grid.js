@@ -30,8 +30,8 @@ try{const v=JSON.parse(localStorage.getItem('erdq.tcols')||'null');if(Array.isAr
 if(!TD.vis)TD.vis=new Set(TCOLS.filter(c=>!c.off).map(c=>c.k));
 /* вид списка: порядок и ширина столбцов, сортировка по нескольким столбцам, группировка, фильтры, итоги */
 const TDV={ord:null,cw:{},srt:[{k:'s',dir:1}],grp:[],agg:{rows:'sum',kb:'sum',cols:'sum'},cf:{},gcol:new Set()};
-try{const v=JSON.parse(localStorage.getItem('erdq.tview')||'null');if(v&&typeof v==='object'){if(Array.isArray(v.ord))TDV.ord=v.ord;if(v.cw)TDV.cw=v.cw;if(Array.isArray(v.srt)&&v.srt.length)TDV.srt=v.srt;if(Array.isArray(v.grp))TDV.grp=v.grp;if(v.agg)TDV.agg=v.agg;if(v.cf)TDV.cf=v.cf}}catch(e){}
-function tdViewSave(){try{localStorage.setItem('erdq.tview',JSON.stringify({ord:TDV.ord,cw:TDV.cw,srt:TDV.srt,grp:TDV.grp,agg:TDV.agg,cf:TDV.cf}))}catch(e){}}
+try{const v=JSON.parse(localStorage.getItem('erdq.tview')||'null');if(v&&typeof v==='object'){if(Array.isArray(v.ord))TDV.ord=v.ord;if(v.cw)TDV.cw=v.cw;if(Array.isArray(v.srt)&&v.srt.length)TDV.srt=v.srt;if(Array.isArray(v.grp))TDV.grp=v.grp;if(v.agg)TDV.agg=v.agg}}catch(e){}
+function tdViewSave(){try{localStorage.setItem('erdq.tview',JSON.stringify({ord:TDV.ord,cw:TDV.cw,srt:TDV.srt,grp:TDV.grp,agg:TDV.agg}))}catch(e){}saveSet()/* фильтры столбцов — в настройках базы */}
 const TD_AGG={sum:'сумма',avg:'среднее',min:'минимум',max:'максимум'};
 const tdColBy=k=>TCOLS.find(c=>c.k===k);
 function tdCols(){if(TD._c)return TD._c;const by=new Map(TCOLS.map(c=>[c.k,c])),ord=(TDV.ord||[]).filter(k=>by.has(k));for(const c of TCOLS)if(!ord.includes(c.k))ord.push(c.k);
@@ -129,8 +129,8 @@ function tdBlock(i,y,h){
      <div class="td" style="width:${CCOLS[4].w}px">${bd}</div>
      <div class="td" style="width:${CCOLS[5].w}px">${c.idn?'<span class="bdg id">IDENTITY</span>':''}</div>
      <div class="td" style="width:${CCOLS[6].w}px;font-family:var(--mono)" title="${escapeHtml(c.def||'')}">${escapeHtml(c.def||'')}</div>
-     <div class="td" style="width:${CCOLS[7].w}px;font-family:var(--mono)" title="${escapeHtml((out||[]).join('\\n'))}">${escapeHtml((out||[]).join(', '))}</div>
-     <div class="td" style="width:${CCOLS[8].w}px" title="${escapeHtml((inn||[]).slice(0,25).join('\\n'))}">${inn?inn.length+' '+(inn.length===1?'таблица':'табл.'):''}</div>
+     <div class="td" style="width:${CCOLS[7].w}px;font-family:var(--mono)" title="${escapeHtml((out||[]).join('\n'))}">${escapeHtml((out||[]).join(', '))}</div>
+     <div class="td" style="width:${CCOLS[8].w}px" title="${escapeHtml((inn||[]).slice(0,25).join('\n'))}">${inn?inn.length+' '+(inn.length===1?'таблица':'табл.'):''}</div>
      <div class="td" style="width:${CCOLS[9].w}px" title="${escapeHtml(c.d||'')}">${hlHtml(c.d||'',TD.toks)}</div>
      <div class="td" style="width:${CCOLS[10].w}px"><input class="tdin" data-cn="${escapeHtml(c.n)}" value="${escapeHtml(cd==null?(c.d||''):cd)}" placeholder="—"></div>
      <div class="td st" style="width:${CCOLS[11].w}px;text-align:center" data-a="cstar">${(S.notes.cstar||{})[key]?'<span style="color:#d9a514">★</span>':'☆'}</div></div>`});
@@ -251,5 +251,5 @@ $('#tdCsv2').onclick=()=>{tdMaps();let o=['Схема','Таблица','Тип 
     o+=[n.s,n.t,n.type==='V'?'VIEW':'TABLE',n.rows,c.i,c.n,c.y,c.len==null?'':c.len,c.prec==null?'':c.prec,c.scale==null?'':c.scale,c.nul?'YES':'NO',c.pk?'YES':'',(c.uq||S.uqCols.has(key))?'YES':'',c.idn?'YES':'',c.def||'',(TD.fkOut.get(key)||[]).join(', '),(TD.fkIn.get(key)||[]).length||'',descOf(n),c.d||'',S.notes.cols[key]||''].map(csvEsc).join(';')+'\n'}}
   download('erd_columns.csv','﻿'+o,'text/csv');toast('Строк (колонок) в CSV: '+fmtN(cnt),'ok')};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tblDlg').classList.contains('on')&&!$('#jpDlg').classList.contains('on')&&!qbIsOpen()&&!$('#edDlg').classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();if($('#tdColMenu').classList.contains('on'))$('#tdColMenu').classList.remove('on');else tdClose()}},true);
-addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='t'&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();tdOpen()}});
+addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(isKey(e,'T')&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();tdOpen()}});
 

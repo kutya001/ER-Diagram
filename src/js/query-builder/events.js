@@ -188,5 +188,5 @@ addEventListener('keydown',e=>{if(!qbIsOpen()||$('#jpDlg').classList.contains('o
     if(k==='z'&&!e.shiftKey||e.code==='KeyZ'&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();qbHistGo(false)}
     else if(k==='y'||e.code==='KeyY'||((k==='z'||e.code==='KeyZ')&&e.shiftKey)){e.preventDefault();e.stopImmediatePropagation();qbHistGo(true)}}},true);
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key==='q'&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();qbOpen()}});
+  if(isKey(e,'Q')&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();qbOpen()}});
 

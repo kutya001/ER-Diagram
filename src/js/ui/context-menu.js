@@ -2,12 +2,12 @@
 const ctxEl=document.createElement('div');ctxEl.id='ctx';document.body.appendChild(ctxEl);let ctxItems=[];
 function showCtx(x,y,items){
   ctxItems=items;ctxEl.innerHTML=items.map((it,i)=>it==='-'?'<hr>':it.h?`<div class="hd">${escapeHtml(it.h)}</div>`:`<div class="mi" data-i="${i}">${escapeHtml(it.t)}${it.s?`<small>${escapeHtml(it.s)}</small>`:''}</div>`).join('');
-  ctxEl.classList.add('on');const w=ctxEl.offsetWidth,h=ctxEl.offsetHeight;
+  ctxEl.classList.add('on');ctxEl.scrollTop=0;const w=ctxEl.offsetWidth,h=ctxEl.offsetHeight;
   ctxEl.style.left=clamp(x,4,innerWidth-w-4)+'px';ctxEl.style.top=clamp(y,4,innerHeight-h-4)+'px'}
 function hideCtx(){ctxEl.classList.remove('on')}
 ctxEl.addEventListener('click',e=>{const m=e.target.closest('.mi');if(!m)return;const it=ctxItems[+m.dataset.i];hideCtx();if(it.f)it.f()});
 document.addEventListener('mousedown',e=>{if(!e.target.closest('#ctx'))hideCtx()},true);
-addEventListener('wheel',hideCtx,{passive:true});addEventListener('blur',hideCtx);
+addEventListener('wheel',e=>{if(!ctxEl.contains(e.target))hideCtx()},{passive:true});/* само меню на невысоком экране прокручивается */addEventListener('blur',hideCtx);
 const syncSch=()=>document.querySelectorAll('.schRow').forEach(r=>r.classList.toggle('off',S.hiddenSch.has(r.dataset.s)));
 function toggleStar(i){const t=tnote(S.nodes[i].key);t.s=!t.s;saveNotes();if(S.sel===i)renderInsp();tblListRefreshSel();S.needDraw=true}
 function toggleColStar(i,cn){const k=S.nodes[i].key+'|'+cn;S.notes.cstar=S.notes.cstar||{};if(S.notes.cstar[k])delete S.notes.cstar[k];else S.notes.cstar[k]=1;saveNotes();if(S.sel===i&&colVL)colVL.refresh();S.needDraw=true}

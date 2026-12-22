@@ -8,7 +8,10 @@ function resetIdxState(){
   TD.open.clear();TD.list=[];TD.flat=[];TD.Y=[0];TD.tot=0;
   for(const id of ['#repHead','#repList','#impList'])if($(id))$(id).innerHTML='';
   if($('#pOut'))$('#pOut').textContent='';if($('#pSql'))$('#pSql').style.display='none';
-  QB.D=null;
+  /* окна прошлой базы закрываем: их содержимое ссылается на её таблицы */
+  if($('#jpDlg').classList.contains('on'))closeJP();if(qbIsOpen())qbClose();for(const id of ['#tblDlg','#expDlg'])$(id).classList.remove('on');
+  filteredIdx=[];if(window._tvl)window._tvl.set(0);
+  S.reveal=-1;QB.D=null;QB.key=null;
 }
 /* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
 function fixDump(obj){
@@ -26,7 +29,7 @@ function loadData(obj){
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
-  notesLoad();refreshNoted();resyncVirt(true);undoInit();buildMods();
+  notesLoad();refreshNoted();resyncVirt(true);relMigrate();undoInit();buildMods();
   S.hiddenSch.clear();S.search='';S.matchSet=null;$('#q').value='';
   showScreen('graph');vmUI();
   $('#dbBadge').style.display='flex';
@@ -40,6 +43,7 @@ function loadData(obj){
   setTimeout(fitView,900);
   toast(`Загружено: ${fmtN(S.nodes.length)} таблиц, ${fmtN(S.edges.length)} связей`,'ok');
   setTimeout(applySaved,0);
+  if(edIsOpen()){SE.ix=null;SE.obj=null;SE.exp.clear();edObjBuild();edRender();edRightRender()}
 }
 
 function buildEdges(){

@@ -25,6 +25,9 @@ function edXY(off){const s=edTa.value,ln=edLineOf(off),ls=SE.ls[ln],le=ln+1<SE.l
 function edOffAt(cx,cy){const r=$('#edCodeBox').getBoundingClientRect(),y=cy-r.top-ED_PT,x=cx-r.left-ED_PL,ln=Math.floor(y/ED_LH);if(ln<0||ln>=SE.lines||x<0)return -1;
   const s=edTa.value,ls=SE.ls[ln],le=ln+1<SE.ls.length?SE.ls[ln+1]-1:s.length,lt=s.slice(ls,le);let lo=0,hi=lt.length;
   while(lo<hi){const m=(lo+hi+1)>>1;if(edTextW(lt.slice(0,m))<=x)lo=m;else hi=m-1}return lo>=lt.length?-1:ls+lo}
+/* ближайшая позиция в тексте к точке экрана */
+function edPosAt(cx,cy){const r=$('#edCodeBox').getBoundingClientRect(),ln=clamp(Math.floor((cy-r.top-ED_PT)/ED_LH),0,SE.lines-1),x=cx-r.left-ED_PL,s=edTa.value,ls=SE.ls[ln],le=ln+1<SE.ls.length?SE.ls[ln+1]-1:s.length,t=s.slice(ls,le);
+  let lo=0,hi=t.length;while(lo<hi){const m=(lo+hi+1)>>1;if(edTextW(t.slice(0,m))-SE.cw/2<=x)lo=m;else hi=m-1}return ls+lo}
 function edTokAt(off,left){const T=SE.ana?SE.ana.T:[];let lo=0,hi=T.length-1;while(lo<=hi){const m=(lo+hi)>>1,t=T[m];if(off<t.s)hi=m-1;else if(off>=t.e)lo=m+1;else{if(left&&off===t.s&&m>0&&T[m-1].t!=='ws')return m-1;return m}}return left&&T.length&&off===T[T.length-1].e?T.length-1:-1}
 function edEnsure(off){const c=edXY(off),gw=edGut.offsetWidth,W=edScroll.clientWidth,H=edScroll.clientHeight;
   if(c.y<edScroll.scrollTop+2)edScroll.scrollTop=c.y-ED_PT;else if(c.y+ED_LH>edScroll.scrollTop+H-4)edScroll.scrollTop=c.y+ED_LH-H+12;

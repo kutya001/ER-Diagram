@@ -3,12 +3,14 @@ function selectNode(i,open){
   if(!(i>=0&&i<S.nodes.length))i=-1;
   if(i>=0&&S.modSel){S.modSel=null;S.modHL=null;$('#minsp').classList.remove('open');if(typeof modVL!=='undefined'&&modVL)modVL.refresh()}
   S.sel=i;S.hlEdge=-1;computeNb();S.needDraw=true;
+  /* таблицу из скрытой схемы показываем, пока открыта её карточка */
+  const rev=i>=0&&isHid(S.nodes[i])?i:-1;if(rev!==S.reveal){S.reveal=rev;computeVis();if(rev>=0)toast('Таблица скрыта на графе — показана, пока открыта её карточка')}
   if(i>=0){const fh=document.querySelector('.firstHint');if(fh){fh.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}
   if(i>=0){renderInsp();if(open!==false)$('#insp').classList.add('open')}
   else closeInsp();
   refreshTableList();
 }
-function closeInsp(){$('#insp').classList.remove('open');if(S.sel>=0){S.sel=-1;computeNb();S.needDraw=true}}
+function closeInsp(){$('#insp').classList.remove('open');if(S.sel>=0){S.sel=-1;computeNb();S.needDraw=true}if(S.reveal>=0){S.reveal=-1;computeVis()}}
 $('#inspClose').onclick=()=>selectNode(-1,false);
 $('#nbSel').onchange=e=>{S.nbMode=e.target.value;computeNb();refreshTableList();S.needDraw=true};
 $('#btnHideNode').onclick=()=>{if(S.sel<0)return;const k=S.nodes[S.sel].key;S.hiddenNodes.add(k);saveNotes();computeVis();selectNode(-1,false)};
@@ -59,7 +61,7 @@ function renderInsp(){
     const rule=fks.some(f=>f.del&&f.del!=='NO_ACTION'),virt=fks.every(f=>f.virt);
     return `<div class="relrow" data-e="${e}" data-n="${o}">
       <span class="dir ${dir}" title="${dir==='up'?'эта таблица ссылается на':dir==='dn'?'ссылается на эту таблицу':'ссылается сама на себя (иерархия)'}">${dir==='up'?'↖':dir==='dn'?'↙':'↺'}</span>
-      <div style="min-width:0;flex:1"><b>${escapeHtml(other.key)}${dir==='sf'?' <small style="font-weight:600;color:#8a6410">· сама на себя</small>':''}</b>${maps}<input class="rnote" data-rel="${escapeHtml(names[0])}" placeholder="заметка к связи…" value="${escapeHtml((S.notes.rel||{})[names[0]]||'')}"></div>
+      <div style="min-width:0;flex:1"><b>${escapeHtml(other.key)}${dir==='sf'?' <small style="font-weight:600;color:#8a6410">· сама на себя</small>':''}</b>${maps}<input class="rnote" data-rel="${escapeHtml(relKey(fks[0]))}" placeholder="заметка к связи…" value="${escapeHtml(S.notes.rel[relKey(fks[0])]||'')}"></div>
       ${virt?'<span class="rb" style="background:#fff3d6;color:#8a6410">догадка</span>':''}${rule?'<span class="rb x">CASCADE</span>':''}${names.length>1?`<span class="rb" title="${escapeHtml(names.join(', '))}">×${names.length}</span>`:''}
     </div>`};
   const se=S.selfE.get(S.sel);if(se!=null){upHtml+=row(se,S.sel,'sf',S.edges[se].fks);uc++}
@@ -70,9 +72,10 @@ function renderInsp(){
   $('#iUp').innerHTML=upHtml||'<div class="emptyNote">нет — таблица не имеет внешних ключей наружу</div>';
   $('#iDn').innerHTML=dnHtml||'<div class="emptyNote">нет — на таблицу никто не ссылается</div>';
   $('#iUpCnt').textContent=uc;$('#iDnCnt').textContent=dc;
-  const ixs=S.ixByTable.get(n.key)||[];
+  const kind=x=>x.pk?'PK':ixUniq(x)?'UQ':'IX',KT={PK:'первичный ключ',UQ:'уникальный индекс',IX:'обычный индекс'},rank={PK:0,UQ:1,IX:2};
+  const ixs=(S.ixByTable.get(n.key)||[]).slice().sort((a,b)=>rank[kind(a)]-rank[kind(b)]);
   $('#iIxCnt').textContent=ixs.length;
-  $('#iIx').innerHTML=ixs.length?ixs.map(x=>`<div class="relrow" style="cursor:default"><span class="dir up" style="background:#eef2f6;color:#33506b">UQ</span><div><b>${escapeHtml(x.n)}</b><span class="map">${escapeHtml(x.cols||'')}</span></div></div>`).join(''):'<div class="emptyNote">нет уникальных индексов</div>';
+  $('#iIx').innerHTML=ixs.length?ixs.map(x=>`<div class="relrow" style="cursor:default"><span class="dir ix${kind(x)}" title="${KT[kind(x)]}">${kind(x)}</span><div><b>${escapeHtml(x.n)}</b><span class="map">${escapeHtml((x.cols||'').split(',').join(', '))}${/^CLUSTERED/i.test(x.k||'')?' · кластерный':/COLUMNSTORE/i.test(x.k||'')?' · columnstore':''}${x.flt?' · с фильтром':''}</span></div></div>`).join(''):'<div class="emptyNote">'+(S.ixFull||!(S.db.idx||[]).length?'индексов нет':'уникальных индексов нет')+'</div>';
   renderInspMods(n);
 }
 $('#iDesc').addEventListener('input',()=>{if(S.sel<0)return;tnote(S.nodes[S.sel].key).d=$('#iDesc').value;saveNotes()});

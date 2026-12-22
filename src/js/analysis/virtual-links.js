@@ -10,6 +10,7 @@ function resyncVirt(init){
   for(const v of S.notes.virt||[])if(S.nodeByKey.has(v.cs+'.'+v.ct)&&S.nodeByKey.has(v.ps+'.'+v.pt)&&!realK.has(vKey(v)))db.fks.push({name:'virt:'+v.cc,cs:v.cs,ct:v.ct,cc:v.cc,ps:v.ps,pt:v.pt,pc:v.pc,virt:1});
   for(const fk of db.fks){const n=S.nodeByKey.get(fk.cs+'.'+fk.ct);if(n){const c=n.cols.find(c=>c.n===fk.cc);if(c){c.fk=1;if(fk.virt)c.fkv=1}}}
   buildEdges();computeRad();$('#stE').textContent=fmtN(S.edges.length);S.hlEdge=-1;S.gridOk=false;
+  if(S.path&&S.path.some((v,k)=>k&&!S.adj[S.path[k-1]].some(x=>x.o===v))){S.path=null;$('#pOut').textContent='';$('#pSql').style.display='none'}/* путь шёл через удалённую связь */
   if(init)return;
   S.nbSet=null;computeNb();computeVis();refreshTableList();if(S.sel>=0)renderInsp();
   if(S.eList.length){erdLayout();erdFit();eInfo()}

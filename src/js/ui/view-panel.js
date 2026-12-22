@@ -8,7 +8,7 @@ const helpOpen=()=>$('#helpDlg').classList.add('on'),helpClose=()=>$('#helpDlg')
 $('#btnHelp').onclick=helpOpen;$('#helpX').onclick=helpClose;$('#helpDlg').addEventListener('mousedown',e=>{if(e.target.id==='helpDlg')helpClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#helpDlg').classList.contains('on')){e.stopImmediatePropagation();helpClose();return}
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key==='?'&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
+  if(isHelpKey(e)&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
 function firstHint(){try{if(localStorage.getItem('erdq.hint1'))return}catch(e){return}
   const d=document.createElement('div');d.className='firstHint';d.innerHTML='<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
   $('#stage').appendChild(d);d.querySelector('button').onclick=()=>{d.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}

@@ -21,7 +21,7 @@ $('#iTags').addEventListener('input',()=>{if(S.sel<0)return;tnote(S.nodes[S.sel]
 function tagMap(){const m=new Map();for(const k in S.notes.tables){const t=S.notes.tables[k];if(!t.tg)continue;for(const g of t.tg.split(',').map(x=>x.trim().replace(/^#/,'')).filter(Boolean)){if(!m.has(g))m.set(g,[]);const n=S.nodeByKey.get(k);if(n)m.get(g).push(n.i)}}return m}
 function tagRender(){const m=tagMap();$('#tagList').innerHTML=[...m].map(([g,a])=>`<span class="pchip" data-tg="${esc2(g)}">#${esc2(g)} ${a.length}</span>`).join('')||'<span class="m2">Тегов пока нет — добавьте в инспекторе</span>'}
 $('#tagList').addEventListener('click',e=>{const g=e.target.closest('[data-tg]');if(!g)return;const ids=tagMap().get(g.dataset.tg)||[];S.cust=new Set(ids);S.custLabel='Тег #'+g.dataset.tg;refreshTableList();computeVis();setSideTab('paneTables','tabTables')});
-function exportMd(){let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
+function exportMd(){if(!S.db)return toast(NO_DB,'err');let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
   for(const n of S.nodes){const t=S.notes.tables[n.key]||{},cs=n.cols.filter(c=>S.notes.cols[n.key+'|'+c.n]);if(!(t.d||t.n||t.tg||t.s||cs.length))continue;
     o+=`## ${t.s?'★ ':''}${n.key}\n`;if(t.tg)o+=`Теги: ${t.tg}\n\n`;if(t.d)o+=`${t.d}\n\n`;if(t.n)o+=`> ${t.n.replace(/\n/g,'\n> ')}\n\n`;
     if(cs.length){o+='| Поле | Тип | Заметка |\n|---|---|---|\n';for(const c of cs)o+=`| ${c.n} | ${c.y} | ${S.notes.cols[n.key+'|'+c.n].replace(/\|/g,'\\|')} |\n`;o+='\n'}}
@@ -32,6 +32,7 @@ function exportMd(){let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
     if(mo)o+='\n# Процедуры и функции\n\n'+mo}
   download('erd_notes.md',o,'text/markdown')}
 function exportSqlDoc(){
+  if(!S.db)return toast(NO_DB,'err');
   const q=x=>"N'"+String(x).replace(/'/g,"''")+"'";let o='/* Описания из ERD Studio -> MS_Description */\nSET NOCOUNT ON;\n',cnt=0;
   const put=(n,col,txt)=>{cnt++;const full=q('['+n.s+'].['+n.t+']'),lv=`@level0type=N'SCHEMA',@level0name=${q(n.s)},@level1type=N'${n.type==='V'?'VIEW':'TABLE'}',@level1name=${q(n.t)}`+(col?`,@level2type=N'COLUMN',@level2name=${q(col)}`:'');
     const ex=col?`EXISTS(SELECT 1 FROM sys.extended_properties WHERE class=1 AND major_id=OBJECT_ID(${full}) AND minor_id=COLUMNPROPERTY(OBJECT_ID(${full}),${q(col)},'ColumnId') AND name=N'MS_Description')`:`EXISTS(SELECT 1 FROM sys.extended_properties WHERE class=1 AND major_id=OBJECT_ID(${full}) AND minor_id=0 AND name=N'MS_Description')`;

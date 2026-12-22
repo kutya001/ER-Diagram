@@ -208,6 +208,7 @@ input,select,textarea{font:inherit;color:inherit}
 .trow .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .trow .nm{font-family:var(--mono);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trow .vw{font:700 9px var(--mono);color:#fff;background:var(--acc2);border-radius:4px;padding:1px 4px;flex:none}
+.trow.hid{opacity:.62}.trow .vw.hidT{background:#8493a2}
 .trow .rw{margin-left:auto;font:500 10.5px var(--mono);color:var(--mut);flex:none}
 .sideFoot{border-top:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;align-items:center;font:600 10.5px var(--mono);color:var(--mut);background:#f7f9fb}
 .sideFoot .cnt{background:#e8edf2;border-radius:5px;padding:2px 7px}
@@ -317,6 +318,7 @@ input,select,textarea{font:inherit;color:inherit}
 @keyframes tout{to{opacity:0;transform:translateY(10px)}}
 .hiddenFile{display:none}
 @media(max-width:900px){#side{width:250px}#insp{width:100%}}
+.relrow .dir.ixPK,.relrow .dir.ixUQ,.relrow .dir.ixIX{background:#eef2f6;color:#33506b;font:700 9.5px var(--mono)}.relrow .dir.ixPK{background:#fdf0d5;color:#8a6410}.relrow .dir.ixUQ{background:#e3f1f1;color:#0b6c6e}
 
 #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:6px!important}#topbar>*{flex:none}#topbar .btn{padding:7px 9px}#topbar .brand{margin-right:0}#viewSeg button,#sizeSeg button{padding:7px 9px!important}#topbar .chipBtn{padding:5px 9px}
 .trow .tc{min-width:0;display:flex;flex-direction:column;gap:2px;flex:1}
@@ -326,7 +328,7 @@ input,select,textarea{font:inherit;color:inherit}
 .flt .fx{grid-column:1/4;display:flex;gap:10px;align-items:center;font-weight:500}
 .phBtns{display:flex;gap:6px;padding:8px 12px 0;align-items:center;flex-wrap:wrap;font-size:11.5px}.phBtns select{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:11.5px}
 .phRow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:6px 12px 0;font-size:11.5px;color:#33424f}.phRow b{font:600 11px var(--mono);color:var(--acc)}.phRow input{grid-column:1/3;width:100%;accent-color:var(--acc)}
-#ctx{position:fixed;z-index:130;display:none;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px -10px rgba(21,32,43,.45);padding:5px;font-size:12.5px}
+#ctx{position:fixed;z-index:130;display:none;min-width:240px;max-width:340px;box-sizing:border-box;max-height:calc(100vh - 8px);max-height:calc(100dvh - 8px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px -10px rgba(21,32,43,.45);padding:5px;font-size:12.5px}
 #ctx.on{display:block}
 #ctx .hd{font:700 10px var(--mono);color:var(--mut);padding:6px 10px 3px;letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ctx .mi{padding:6px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px;align-items:center}#ctx .mi:hover{background:#fff1ec}
@@ -994,7 +996,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
         </div>
         <div class="sec"><h4>Ссылается на (родители) <span class="cnt" id="iUpCnt">0</span></h4><div id="iUp"></div></div>
         <div class="sec"><h4>На неё ссылаются (дети) <span class="cnt" id="iDnCnt">0</span></h4><div id="iDn"></div></div>
-        <div class="sec"><h4>Уникальные индексы <span class="cnt" id="iIxCnt">0</span></h4><div id="iIx"></div></div>
+        <div class="sec"><h4>Индексы <span class="cnt" id="iIxCnt">0</span></h4><div id="iIx"></div></div>
         <div class="sec" id="iModSec" style="display:none"><h4>Код: процедуры, функции <span class="cnt" id="iModCnt">0</span></h4><div class="iModBar"><span id="iModSum"></span><button class="miniBtn" id="iModDep" title="Диаграмма: кто использует таблицу">⇄ Зависимости</button></div><div id="iMods"></div></div>
       </div>
     </aside>
@@ -1210,7 +1212,11 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
 "use strict";
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s), TAU=Math.PI*2;
+/* сочетания работают в любой раскладке: латинскую букву сравниваем саму, иначе смотрим на место клавиши */
+const isKey=(e,L)=>/^[a-z]$/i.test(e.key||'')?e.key.toUpperCase()===L:e.code==='Key'+L;
+const isSlash=e=>e.key==='/'||(e.code==='Slash'&&!e.shiftKey&&e.key==='.'),isHelpKey=e=>e.key==='?'||(e.code==='Slash'&&e.shiftKey&&e.key===',');
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const NO_DB='Сначала загрузите базу: кнопка «Загрузить» или «Демо»';
 const fmtN=n=>(n==null?0:n).toLocaleString('ru-RU');
 const compact=n=>{n=n||0;if(n>=1e9)return (n/1e9).toFixed(1).replace('.0','')+'B';if(n>=1e6)return (n/1e6).toFixed(1).replace('.0','')+'M';if(n>=1e3)return (n/1e3).toFixed(n<1e4?1:0).replace('.0','')+'K';return String(n)};
 const fmtKb=kb=>kb>=1048576?(kb/1048576).toFixed(1)+' ГБ':kb>=1024?(kb/1024).toFixed(1)+' МБ':kb+' КБ';
@@ -1556,7 +1562,10 @@ function resetIdxState(){
   TD.open.clear();TD.list=[];TD.flat=[];TD.Y=[0];TD.tot=0;
   for(const id of ['#repHead','#repList','#impList'])if($(id))$(id).innerHTML='';
   if($('#pOut'))$('#pOut').textContent='';if($('#pSql'))$('#pSql').style.display='none';
-  QB.D=null;
+  /* окна прошлой базы закрываем: их содержимое ссылается на её таблицы */
+  if($('#jpDlg').classList.contains('on'))closeJP();if(qbIsOpen())qbClose();for(const id of ['#tblDlg','#expDlg'])$(id).classList.remove('on');
+  filteredIdx=[];if(window._tvl)window._tvl.set(0);
+  S.reveal=-1;QB.D=null;QB.key=null;
 }
 /* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
 function fixDump(obj){
@@ -1574,7 +1583,7 @@ function loadData(obj){
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
-  notesLoad();refreshNoted();resyncVirt(true);undoInit();buildMods();
+  notesLoad();refreshNoted();resyncVirt(true);relMigrate();undoInit();buildMods();
   S.hiddenSch.clear();S.search='';S.matchSet=null;$('#q').value='';
   showScreen('graph');vmUI();
   $('#dbBadge').style.display='flex';
@@ -1588,6 +1597,7 @@ function loadData(obj){
   setTimeout(fitView,900);
   toast(`Загружено: ${fmtN(S.nodes.length)} таблиц, ${fmtN(S.edges.length)} связей`,'ok');
   setTimeout(applySaved,0);
+  if(edIsOpen()){SE.ix=null;SE.obj=null;SE.exp.clear();edObjBuild();edRender();edRightRender()}
 }
 
 function buildEdges(){
@@ -1756,20 +1766,22 @@ function physTick(){
 function bump(a){S.alpha=Math.max(S.alpha,a)}
 
 /* ================= visibility ================= */
+/* скрыта пользователем: схема, сама таблица или «скрыть изолированные» */
+S.reveal=-1;
+const isHid=n=>S.hiddenSch.has(n.s)||S.hiddenNodes.has(n.key)||(S.hideIso&&S.deg[n.i]===0);
 function computeVis(){
   const N=S.nodes.length;
   if(!S.vis||S.vis.length!==N)S.vis=new Uint8Array(N);
   const search=S.search.length>0;
   for(let i=0;i<N;i++){
     const n=S.nodes[i];
-    let v=!S.hiddenSch.has(n.s)&&!S.hiddenNodes.has(n.key);
-    if(v&&S.hideIso&&S.deg[i]===0)v=0;
+    let v=i===S.reveal||!isHid(n);
     if(v&&S.matchSet&&!S.matchSet.has(i)&&i!==S.sel&&!(S.localSet&&S.localSet.has(i)&&S.search))v=0;
     if(v&&S.localSet&&!S.localSet.has(i))v=0;
     S.vis[i]=v?1:0;
   }
   if(S.sel>=0&&!S.vis[S.sel]){closeInsp();refreshTableList()}
-  S.needDraw=true;mmDirty=true;updateHiddenChip();
+  S.needDraw=true;mmDirty=true;updateHiddenChip();tblListRefreshSel();
 }
 
 /* ================= canvas ================= */
@@ -1925,14 +1937,15 @@ function mmDraw(){
   const W=210,H=150;mmx.setTransform(dpr,0,0,dpr,0,0);
   mmx.fillStyle='#f4f6f9';mmx.fillRect(0,0,W,H);
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-  for(let i=0;i<S.nodes.length;i++){const x=S.px[i],y=S.py[i];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  let cnt=0;for(let i=0;i<S.nodes.length;i++)if(S.vis[i])cnt++;/* масштаб — по видимым таблицам, иначе окрестность превращается в точку */
+  for(let i=0;i<S.nodes.length;i++){if(cnt&&!S.vis[i])continue;const x=S.px[i],y=S.py[i];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   const pad=80;x0-=pad;y0-=pad;x1+=pad;y1+=pad;
   const sc=Math.min(W/(x1-x0),H/(y1-y0));
   const ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
   mmDraw.f=[sc,ox,oy,x0,y0];
-  const step=Math.ceil(S.nodes.length/3500);
-  for(let i=0;i<S.nodes.length;i+=step){
-    if(!S.vis[i])continue;
+  const step=Math.max(1,Math.ceil(cnt/3500));let k=0;
+  for(let i=0;i<S.nodes.length;i++){
+    if(!S.vis[i]||k++%step)continue;
     mmx.fillStyle=colorOf(i);
     mmx.fillRect(ox+(S.px[i]-x0)*sc-1,oy+(S.py[i]-y0)*sc-1,2.2,2.2);
   }
@@ -2058,12 +2071,14 @@ function selectNode(i,open){
   if(!(i>=0&&i<S.nodes.length))i=-1;
   if(i>=0&&S.modSel){S.modSel=null;S.modHL=null;$('#minsp').classList.remove('open');if(typeof modVL!=='undefined'&&modVL)modVL.refresh()}
   S.sel=i;S.hlEdge=-1;computeNb();S.needDraw=true;
+  /* таблицу из скрытой схемы показываем, пока открыта её карточка */
+  const rev=i>=0&&isHid(S.nodes[i])?i:-1;if(rev!==S.reveal){S.reveal=rev;computeVis();if(rev>=0)toast('Таблица скрыта на графе — показана, пока открыта её карточка')}
   if(i>=0){const fh=document.querySelector('.firstHint');if(fh){fh.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}
   if(i>=0){renderInsp();if(open!==false)$('#insp').classList.add('open')}
   else closeInsp();
   refreshTableList();
 }
-function closeInsp(){$('#insp').classList.remove('open');if(S.sel>=0){S.sel=-1;computeNb();S.needDraw=true}}
+function closeInsp(){$('#insp').classList.remove('open');if(S.sel>=0){S.sel=-1;computeNb();S.needDraw=true}if(S.reveal>=0){S.reveal=-1;computeVis()}}
 $('#inspClose').onclick=()=>selectNode(-1,false);
 $('#nbSel').onchange=e=>{S.nbMode=e.target.value;computeNb();refreshTableList();S.needDraw=true};
 $('#btnHideNode').onclick=()=>{if(S.sel<0)return;const k=S.nodes[S.sel].key;S.hiddenNodes.add(k);saveNotes();computeVis();selectNode(-1,false)};
@@ -2114,7 +2129,7 @@ function renderInsp(){
     const rule=fks.some(f=>f.del&&f.del!=='NO_ACTION'),virt=fks.every(f=>f.virt);
     return `<div class="relrow" data-e="${e}" data-n="${o}">
       <span class="dir ${dir}" title="${dir==='up'?'эта таблица ссылается на':dir==='dn'?'ссылается на эту таблицу':'ссылается сама на себя (иерархия)'}">${dir==='up'?'↖':dir==='dn'?'↙':'↺'}</span>
-      <div style="min-width:0;flex:1"><b>${escapeHtml(other.key)}${dir==='sf'?' <small style="font-weight:600;color:#8a6410">· сама на себя</small>':''}</b>${maps}<input class="rnote" data-rel="${escapeHtml(names[0])}" placeholder="заметка к связи…" value="${escapeHtml((S.notes.rel||{})[names[0]]||'')}"></div>
+      <div style="min-width:0;flex:1"><b>${escapeHtml(other.key)}${dir==='sf'?' <small style="font-weight:600;color:#8a6410">· сама на себя</small>':''}</b>${maps}<input class="rnote" data-rel="${escapeHtml(relKey(fks[0]))}" placeholder="заметка к связи…" value="${escapeHtml(S.notes.rel[relKey(fks[0])]||'')}"></div>
       ${virt?'<span class="rb" style="background:#fff3d6;color:#8a6410">догадка</span>':''}${rule?'<span class="rb x">CASCADE</span>':''}${names.length>1?`<span class="rb" title="${escapeHtml(names.join(', '))}">×${names.length}</span>`:''}
     </div>`};
   const se=S.selfE.get(S.sel);if(se!=null){upHtml+=row(se,S.sel,'sf',S.edges[se].fks);uc++}
@@ -2125,9 +2140,10 @@ function renderInsp(){
   $('#iUp').innerHTML=upHtml||'<div class="emptyNote">нет — таблица не имеет внешних ключей наружу</div>';
   $('#iDn').innerHTML=dnHtml||'<div class="emptyNote">нет — на таблицу никто не ссылается</div>';
   $('#iUpCnt').textContent=uc;$('#iDnCnt').textContent=dc;
-  const ixs=S.ixByTable.get(n.key)||[];
+  const kind=x=>x.pk?'PK':ixUniq(x)?'UQ':'IX',KT={PK:'первичный ключ',UQ:'уникальный индекс',IX:'обычный индекс'},rank={PK:0,UQ:1,IX:2};
+  const ixs=(S.ixByTable.get(n.key)||[]).slice().sort((a,b)=>rank[kind(a)]-rank[kind(b)]);
   $('#iIxCnt').textContent=ixs.length;
-  $('#iIx').innerHTML=ixs.length?ixs.map(x=>`<div class="relrow" style="cursor:default"><span class="dir up" style="background:#eef2f6;color:#33506b">UQ</span><div><b>${escapeHtml(x.n)}</b><span class="map">${escapeHtml(x.cols||'')}</span></div></div>`).join(''):'<div class="emptyNote">нет уникальных индексов</div>';
+  $('#iIx').innerHTML=ixs.length?ixs.map(x=>`<div class="relrow" style="cursor:default"><span class="dir ix${kind(x)}" title="${KT[kind(x)]}">${kind(x)}</span><div><b>${escapeHtml(x.n)}</b><span class="map">${escapeHtml((x.cols||'').split(',').join(', '))}${/^CLUSTERED/i.test(x.k||'')?' · кластерный':/COLUMNSTORE/i.test(x.k||'')?' · columnstore':''}${x.flt?' · с фильтром':''}</span></div></div>`).join(''):'<div class="emptyNote">'+(S.ixFull||!(S.db.idx||[]).length?'индексов нет':'уникальных индексов нет')+'</div>';
   renderInspMods(n);
 }
 $('#iDesc').addEventListener('input',()=>{if(S.sel<0)return;tnote(S.nodes[S.sel].key).d=$('#iDesc').value;saveNotes()});
@@ -2177,6 +2193,7 @@ function buildSidebar(){
 }
 function fltActive(){const F=S.flt;return F.rmin!=null||F.rmax!=null||F.cmin!=null||F.cmax!=null||F.lmin!=null||F.lmax!=null||F.note||F.star}
 function refreshTableList(){
+  if(!S.db)return;
   const q=normS(S.search),F=S.flt,toks=q?q.split(/\s+/).filter(Boolean):[];S.toks=toks;
   const hl=[...toks,...toks.flatMap(t=>t.includes('.')?t.split('.').filter(Boolean):[])];
   filteredIdx=[];
@@ -2209,12 +2226,12 @@ function refreshTableList(){
     let ch='';if(toks.length&&S.scope==='all'){const nd=hayOf(n,'nd'),miss=toks.filter(t=>!nd.includes(t));
       if(miss.length){const cs=n.cols.filter(c=>{const h=normS(c.n+' '+(S.notes.cols[n.key+'|'+c.n]||c.d||''));return miss.some(t=>h.includes(t))});
         if(cs.length)ch='<span style="font-style:normal;color:#0b6c6e">▸ '+(cs.length>1?'поля':'поле')+':</span> '+cs.slice(0,3).map(c=>'<b style="font-family:var(--mono);font-style:normal">'+hlHtml(c.n,hl)+'</b>'+((S.notes.cols[n.key+'|'+c.n]||c.d)?' — '+hlHtml(S.notes.cols[n.key+'|'+c.n]||c.d,hl):'')).join(', ')+(cs.length>3?' … +'+(cs.length-3):'')}}
-    return `<div class="trow${S.sel===i?' sel':''}" data-i="${i}">
+    return `<div class="trow${S.sel===i?' sel':''}${isHid(n)?' hid':''}" data-i="${i}">
       <span class="dot" style="background:${S.schemaColor[n.s]||'#999'}"></span>
       <div class="tc"><span class="nm${dmode?' dn':''}">${isStar(n)?'<span style="color:#d9a514">★</span> ':''}${hasNote(n)?'✎ ':''}${hlHtml(dmode?ds:n.t,hl)}</span>
       <span class="st"><b>${compact(n.rows)}</b> стр · <b>${n.cols.length}</b> кол · <b>${S.deg[i]|0}</b> связ${S.selfE&&S.selfE.has(i)?' <span title="есть самосвязь (иерархия)">↺</span>':''} · ${hlHtml(n.s,hl)}</span>
       <span class="ds" title="${escapeHtml(dmode?n.key:(ds||nt.n||''))}">${ch||(dmode?hlHtml(n.key,hl):(ds?hlHtml(ds,hl):(nt.n?'✎ '+hlHtml(nt.n,hl):'')))}</span></div>
-      ${rel?(i===S.sel?'<span class="vw" style="background:#f04e23">●</span>':rel.up.has(i)&&rel.dn.has(i)?'<span class="vw">⇄</span>':rel.up.has(i)?'<span class="vw">↖ род.</span>':rel.dn.has(i)?'<span class="vw" style="background:#d9a514">↙ дети</span>':''):''}${n.type==='V'?'<span class="vw">VIEW</span>':''}<span class="rw">${compact(n.rows)}</span></div>`;
+      ${rel?(i===S.sel?'<span class="vw" style="background:#f04e23">●</span>':rel.up.has(i)&&rel.dn.has(i)?'<span class="vw">⇄</span>':rel.up.has(i)?'<span class="vw">↖ род.</span>':rel.dn.has(i)?'<span class="vw" style="background:#d9a514">↙ дети</span>':''):''}${isHid(n)?'<span class="vw hidT" title="Скрыта на графе: схема, сама таблица или «скрыть изолированные»">скрыта</span>':''}${n.type==='V'?'<span class="vw">VIEW</span>':''}<span class="rw">${compact(n.rows)}</span></div>`;
   });
   vl.set(filteredIdx.length);wrap.classList.toggle('empty',!filteredIdx.length&&S.nodes.length>0);
   window._tvl=vl;
@@ -2287,8 +2304,9 @@ $('#tgArr').onclick=e=>{e.target.classList.toggle('on');S.needDraw=true};
 $('#btnFit').onclick=()=>fitView(true);
 $('#btnRelayout').onclick=()=>{layoutInit();S.alpha=1;mmDirty=true;toast('Раскладка пересчитывается…');setTimeout(fitView,1100)};
 $('#btnPng').onclick=()=>{
+  if(!S.nodes.length)return toast(NO_DB,'err');
   draw();
-  cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  cv.toBlob(b=>{if(!b)return toast('Сначала откройте граф или ERD','err');const a=document.createElement('a');a.href=URL.createObjectURL(b);
     a.download='erd_'+(S.db.meta.db||'graph')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)},'image/png');
 };
 $('#btnNoteOut').onclick=()=>{
@@ -2296,15 +2314,16 @@ $('#btnNoteOut').onclick=()=>{
   download('annotations_'+(S.db.meta.db||'db')+'.json',JSON.stringify({tool:'ERD Studio',db:S.db.meta.db,server:S.db.meta.server,exported:new Date().toISOString(),notes:S.notes},null,1));
   toast('Заметки выгружены','ok');
 };
-$('#btnNoteIn').onclick=()=>$('#noteIn').click();
+$('#btnNoteIn').onclick=()=>S.db?$('#noteIn').click():toast(NO_DB,'err');
 $('#noteIn').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=()=>{try{
-    let d=JSON.parse(r.result);if(d.notes)d=d.notes;
+    let d=JSON.parse(r.result);const own=S.db.meta.db;if(d.notes&&d.db&&own&&d.db!==own&&!confirm('Заметки выгружены из базы «'+d.db+'», а открыта «'+own+'». Всё равно загрузить?'))return;if(d.notes)d=d.notes;
     if(!d.tables&&!d.cols)throw new Error('нет данных');
     S.notes.tables=Object.assign({},S.notes.tables,d.tables||{});
-    S.notes.cols=Object.assign({},S.notes.cols,d.cols||{});S.notes.cstar=Object.assign({},S.notes.cstar,d.cstar||{});S.notes.rel=Object.assign({},S.notes.rel,d.rel||{});S.notes.mods=Object.assign({},S.notes.mods,d.mods||{});S.notes.rej=Object.assign({},S.notes.rej,d.rej||{});if(Array.isArray(d.virt)){S.notes.virt=S.notes.virt||[];for(const v of d.virt)if(!S.notes.virt.some(x=>vKey(x)===vKey(v)))S.notes.virt.push(v);resyncVirt()}
+    S.notes.cols=Object.assign({},S.notes.cols,d.cols||{});S.notes.cstar=Object.assign({},S.notes.cstar,d.cstar||{});S.notes.rel=Object.assign({},S.notes.rel,d.rel||{});S.notes.mods=Object.assign({},S.notes.mods,d.mods||{});S.notes.rej=Object.assign({},S.notes.rej,d.rej||{});if(Array.isArray(d.virt)){S.notes.virt=S.notes.virt||[];for(const v of d.virt)if(!S.notes.virt.some(x=>vKey(x)===vKey(v)))S.notes.virt.push(v);}
+    notesFix(S.notes);resyncVirt();relMigrate();
     if(d.hidden)S.hiddenNodes=new Set(d.hidden);
     saveNotes();computeVis();if(S.sel>=0)renderInsp();S.needDraw=true;
     toast('Заметки импортированы','ok');
@@ -2322,9 +2341,12 @@ function readFile(f){
 }
 const drop=$('#drop');
 drop.onclick=()=>$('#fileIn').click();
-['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(ev==='dragleave'&&e.relatedTarget)return;drop.classList.remove('over')}));
-document.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)readFile(f)});
+/* файлы принимаем на всей странице; перетаскивание текста и строк оставляем полям и своим обработчикам */
+const hasFiles=e=>!!e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{if(!hasFiles(e))return;e.preventDefault();drop.classList.add('over')}));
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('over')});
+document.addEventListener('drop',e=>{drop.classList.remove('over');if(!hasFiles(e))return;e.preventDefault();
+  const L=[...e.dataTransfer.files],sql=L.filter(f=>/\.(sql|txt)$/i.test(f.name));if(sql.length)sql.forEach(edOpenFile);else if(L[0])readFile(L[0])});
 $('#btnDemo').onclick=$('#btnDemo2').onclick=()=>{try{loadData(demoDB())}catch(e){toast(e.message,'err')}};
 
 /* ================= status / keyboard ================= */
@@ -2334,8 +2356,8 @@ function updateStatusCounts(anim){
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'){if(e.key==='Escape')e.target.blur();return}
   if(document.querySelector('.mdl.on')||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key==='/'){e.preventDefault();if($('#side').classList.contains('off'))sideToggle();setSideTab('paneTables','tabTables');$('#q').focus()}
-  else if(e.key==='f'||e.key==='F'||e.key==='а'||e.key==='А')fitView(true);
+  if(isSlash(e)){e.preventDefault();if($('#side').classList.contains('off'))sideToggle();setSideTab('paneTables','tabTables');$('#q').focus()}
+  else if(isKey(e,'F'))fitView(true);
   else if(e.key==='Escape'){hideCtx();if(S.hlEdge>=0){S.hlEdge=-1;S.needDraw=true}else if(S.sel>=0)selectNode(-1,false);else if(S.local)setLocal(null)}
 });
 
@@ -2362,6 +2384,7 @@ function locRings(root,m){const rx=S.px[root],ry=S.py[root],by={};for(const [v,d
     const a=by[d].sort((x,y)=>S.nodes[x].s.localeCompare(S.nodes[y].s)),circ=a.reduce((q,v)=>q+2*S.rad[v]+26,0);
     R=Math.max(R+150+S.rad[root],circ/TAU);a.forEach((v,j)=>{const t=TAU*j/a.length+d*.4;S.px[v]=rx+Math.cos(t)*R;S.py[v]=ry+Math.sin(t)*R;S.vx[v]=S.vy[v]=0})}}
 function setLocal(root,depth,dir){
+  if(!S.nodes.length)return;
   if(root==null||root<0){const had=!!S.local;S.local=null;S.localSet=null;
     const back=had&&locRestorePos();computeRad();computeVis();locUI();
     if(back){fitView(true);schedFit(400)}else{schedFit(500);bump(.6)}saveSet();return}
@@ -2543,12 +2566,12 @@ $('#eClear').onclick=()=>{S.eList=[];S.eIn.fill(0);S.eEdges=[];S.eRoots=[];eInfo
 const ctxEl=document.createElement('div');ctxEl.id='ctx';document.body.appendChild(ctxEl);let ctxItems=[];
 function showCtx(x,y,items){
   ctxItems=items;ctxEl.innerHTML=items.map((it,i)=>it==='-'?'<hr>':it.h?`<div class="hd">${escapeHtml(it.h)}</div>`:`<div class="mi" data-i="${i}">${escapeHtml(it.t)}${it.s?`<small>${escapeHtml(it.s)}</small>`:''}</div>`).join('');
-  ctxEl.classList.add('on');const w=ctxEl.offsetWidth,h=ctxEl.offsetHeight;
+  ctxEl.classList.add('on');ctxEl.scrollTop=0;const w=ctxEl.offsetWidth,h=ctxEl.offsetHeight;
   ctxEl.style.left=clamp(x,4,innerWidth-w-4)+'px';ctxEl.style.top=clamp(y,4,innerHeight-h-4)+'px'}
 function hideCtx(){ctxEl.classList.remove('on')}
 ctxEl.addEventListener('click',e=>{const m=e.target.closest('.mi');if(!m)return;const it=ctxItems[+m.dataset.i];hideCtx();if(it.f)it.f()});
 document.addEventListener('mousedown',e=>{if(!e.target.closest('#ctx'))hideCtx()},true);
-addEventListener('wheel',hideCtx,{passive:true});addEventListener('blur',hideCtx);
+addEventListener('wheel',e=>{if(!ctxEl.contains(e.target))hideCtx()},{passive:true});/* само меню на невысоком экране прокручивается */addEventListener('blur',hideCtx);
 const syncSch=()=>document.querySelectorAll('.schRow').forEach(r=>r.classList.toggle('off',S.hiddenSch.has(r.dataset.s)));
 function toggleStar(i){const t=tnote(S.nodes[i].key);t.s=!t.s;saveNotes();if(S.sel===i)renderInsp();tblListRefreshSel();S.needDraw=true}
 function toggleColStar(i,cn){const k=S.nodes[i].key+'|'+cn;S.notes.cstar=S.notes.cstar||{};if(S.notes.cstar[k])delete S.notes.cstar[k];else S.notes.cstar[k]=1;saveNotes();if(S.sel===i&&colVL)colVL.refresh();S.needDraw=true}
@@ -2664,8 +2687,12 @@ $('#phBox').addEventListener('click',e=>{const t=e.target,id=t.id;
 const DEF_SET={lab:'name',scope:'nd',eOrtho:false,vm:'graph',mode:'schema',sizeBy:'rows',lbl:true,arr:false,iso:false,nb:'all',eLay:'LR',eCols:14,flt:null,local:null,hs:[]};
 let ssT=0;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(setWrite,250)}
 const setFlush=()=>{if(ssT)setWrite()};
-function setWrite(){clearTimeout(ssT);ssT=0;try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
-  lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),iso:S.hideIso,nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope,flt:S.flt,hs:[...S.hiddenSch],
+/* внешний вид общий для всех баз; вид, фильтры, скрытые схемы и окрестность — у каждой базы свои */
+const setKey=()=>S.noteKey.replace('erdq.notes','erdq.view');
+const SET_ALL=['mode','sizeBy','lbl','arr','nb','eLay','eCols','eOrtho','lab','scope'];
+function setWrite(){clearTimeout(ssT);ssT=0;if(!S.nodes.length)return;try{localStorage.setItem('erdq.settings',JSON.stringify({mode:S.mode,sizeBy:S.sizeBy,
+  lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope}));
+  localStorage.setItem(setKey(),JSON.stringify({vm:S.vm,iso:S.hideIso,flt:S.flt,hs:[...S.hiddenSch],cf:TDV.cf,
   local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}}
 ['click','change','input'].forEach(ev=>document.addEventListener(ev,saveSet,true));
 function applySet(d){
@@ -2688,10 +2715,14 @@ function applySet(d){
 }
 function clearCache(){
   if(!confirm('Очистить сохранённые настройки (физика, режимы, локальный режим, фильтры)?\nЗаметки и ваши шаблоны физики останутся.'))return;
-  try{localStorage.removeItem('erdq.phys');localStorage.removeItem('erdq.settings')}catch(e){}
+  try{for(const k of ['erdq.phys','erdq.settings',S.noteKey&&setKey()])if(k)localStorage.removeItem(k)}catch(e){}
   phLoad({});S.ph.paused=false;buildPhys();phSync();if(S.nodes.length)applySet(DEF_SET);toast('Кеш настроек очищен','ok')}
 buildPhys();vmUI();
-function applySaved(){try{applySet(JSON.parse(localStorage.getItem('erdq.settings')||'null'))}catch(e){}}
+function applySaved(){
+  const all=jsonOr(lsRead('erdq.settings'),{}),own=jsonOr(lsRead(setKey()),{}),d=Object.assign({},DEF_SET);
+  for(const k of SET_ALL)if(k in all)d[k]=all[k];
+  TDV.cf=own.cf&&typeof own.cf==='object'?own.cf:{};
+  try{applySet(Object.assign(d,own))}catch(e){console.warn('настройки не применены:',e)}}
 document.addEventListener('mousedown',()=>{},true);
 
 /* ================= extended features ================= */
@@ -2706,6 +2737,7 @@ function resyncVirt(init){
   for(const v of S.notes.virt||[])if(S.nodeByKey.has(v.cs+'.'+v.ct)&&S.nodeByKey.has(v.ps+'.'+v.pt)&&!realK.has(vKey(v)))db.fks.push({name:'virt:'+v.cc,cs:v.cs,ct:v.ct,cc:v.cc,ps:v.ps,pt:v.pt,pc:v.pc,virt:1});
   for(const fk of db.fks){const n=S.nodeByKey.get(fk.cs+'.'+fk.ct);if(n){const c=n.cols.find(c=>c.n===fk.cc);if(c){c.fk=1;if(fk.virt)c.fkv=1}}}
   buildEdges();computeRad();$('#stE').textContent=fmtN(S.edges.length);S.hlEdge=-1;S.gridOk=false;
+  if(S.path&&S.path.some((v,k)=>k&&!S.adj[S.path[k-1]].some(x=>x.o===v))){S.path=null;$('#pOut').textContent='';$('#pSql').style.display='none'}/* путь шёл через удалённую связь */
   if(init)return;
   S.nbSet=null;computeNb();computeVis();refreshTableList();if(S.sel>=0)renderInsp();
   if(S.eList.length){erdLayout();erdFit();eInfo()}
@@ -2868,7 +2900,7 @@ $('#iTags').addEventListener('input',()=>{if(S.sel<0)return;tnote(S.nodes[S.sel]
 function tagMap(){const m=new Map();for(const k in S.notes.tables){const t=S.notes.tables[k];if(!t.tg)continue;for(const g of t.tg.split(',').map(x=>x.trim().replace(/^#/,'')).filter(Boolean)){if(!m.has(g))m.set(g,[]);const n=S.nodeByKey.get(k);if(n)m.get(g).push(n.i)}}return m}
 function tagRender(){const m=tagMap();$('#tagList').innerHTML=[...m].map(([g,a])=>`<span class="pchip" data-tg="${esc2(g)}">#${esc2(g)} ${a.length}</span>`).join('')||'<span class="m2">Тегов пока нет — добавьте в инспекторе</span>'}
 $('#tagList').addEventListener('click',e=>{const g=e.target.closest('[data-tg]');if(!g)return;const ids=tagMap().get(g.dataset.tg)||[];S.cust=new Set(ids);S.custLabel='Тег #'+g.dataset.tg;refreshTableList();computeVis();setSideTab('paneTables','tabTables')});
-function exportMd(){let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
+function exportMd(){if(!S.db)return toast(NO_DB,'err');let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
   for(const n of S.nodes){const t=S.notes.tables[n.key]||{},cs=n.cols.filter(c=>S.notes.cols[n.key+'|'+c.n]);if(!(t.d||t.n||t.tg||t.s||cs.length))continue;
     o+=`## ${t.s?'★ ':''}${n.key}\n`;if(t.tg)o+=`Теги: ${t.tg}\n\n`;if(t.d)o+=`${t.d}\n\n`;if(t.n)o+=`> ${t.n.replace(/\n/g,'\n> ')}\n\n`;
     if(cs.length){o+='| Поле | Тип | Заметка |\n|---|---|---|\n';for(const c of cs)o+=`| ${c.n} | ${c.y} | ${S.notes.cols[n.key+'|'+c.n].replace(/\|/g,'\\|')} |\n`;o+='\n'}}
@@ -2879,6 +2911,7 @@ function exportMd(){let o='# '+(S.db.meta.db||'БД')+' — заметки\n\n';
     if(mo)o+='\n# Процедуры и функции\n\n'+mo}
   download('erd_notes.md',o,'text/markdown')}
 function exportSqlDoc(){
+  if(!S.db)return toast(NO_DB,'err');
   const q=x=>"N'"+String(x).replace(/'/g,"''")+"'";let o='/* Описания из ERD Studio -> MS_Description */\nSET NOCOUNT ON;\n',cnt=0;
   const put=(n,col,txt)=>{cnt++;const full=q('['+n.s+'].['+n.t+']'),lv=`@level0type=N'SCHEMA',@level0name=${q(n.s)},@level1type=N'${n.type==='V'?'VIEW':'TABLE'}',@level1name=${q(n.t)}`+(col?`,@level2type=N'COLUMN',@level2name=${q(col)}`:'');
     const ex=col?`EXISTS(SELECT 1 FROM sys.extended_properties WHERE class=1 AND major_id=OBJECT_ID(${full}) AND minor_id=COLUMNPROPERTY(OBJECT_ID(${full}),${q(col)},'ColumnId') AND name=N'MS_Description')`:`EXISTS(SELECT 1 FROM sys.extended_properties WHERE class=1 AND major_id=OBJECT_ID(${full}) AND minor_id=0 AND name=N'MS_Description')`;
@@ -2930,7 +2963,7 @@ const UND={u:[],r:[],last:'',t:0};
 function undoInit(){UND.u=[];UND.r=[];UND.last=JSON.stringify(S.notes)}
 function undoPush(){S.notes.hidden=[...S.hiddenNodes];const cur=JSON.stringify(S.notes);if(cur===UND.last)return;const now=Date.now();
   if(now-UND.t>900||!UND.u.length){UND.u.push(UND.last);if(UND.u.length>100)UND.u.shift()}UND.t=now;UND.last=cur;UND.r=[]}
-function applyNotes(js){S.notes=notesFix(JSON.parse(js));S.hiddenNodes=new Set(S.notes.hidden);UND.last=js;UND.t=0;notesWrite();refreshNoted();resyncVirt();computeVis();tagRender();S.needDraw=true}
+function applyNotes(js){const virt=JSON.stringify(S.notes.virt);S.notes=notesFix(JSON.parse(js));S.hiddenNodes=new Set(S.notes.hidden);UND.last=js;UND.t=0;notesWrite();notesRefresh(JSON.stringify(S.notes.virt)!==virt,true)}/* связи не менялись — раскладку и масштаб ERD не трогаем */
 function undo(){if(!UND.u.length)return toast('Нечего отменять');UND.r.push(UND.last);applyNotes(UND.u.pop());toast('Отменено','ok')}
 function redo(){if(!UND.r.length)return toast('Нечего повторять');UND.u.push(UND.last);applyNotes(UND.r.pop());toast('Повторено','ok')}
 /* ================= заметки: запись и объединение правок из разных окон ================= */
@@ -2971,12 +3004,18 @@ function notesMerge(base,mine,theirs){
   return ch}
 /* показать изменённые заметки; поле, в котором сейчас печатают, не трогаем до выхода из карточки */
 let inspStale=false;
-function notesRefresh(virtToo){
+function notesRefresh(virtToo,force){
   refreshNoted();if(virtToo)resyncVirt();else computeVis();tagRender();tblListRefreshSel();
-  if(S.sel>=0){if($('#insp').contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))inspStale=true;else renderInsp()}
+  if(S.sel>=0){if(!force&&$('#insp').contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))inspStale=true;else renderInsp()}
   if($('#tblDlg').classList.contains('on')&&!$('#tblDlg').contains(document.activeElement))tdPaint();
   S.needDraw=true}
 $('#insp').addEventListener('focusout',()=>setTimeout(()=>{if(inspStale&&!$('#insp').contains(document.activeElement)){inspStale=false;if(S.sel>=0)renderInsp()}},0));
+/* ---- заметки к связям: ключ включает таблицу, потому что имя связи уникально только внутри схемы, а у догадок — вообще не уникально ---- */
+const relKey=f=>f.virt?'virt|'+vKey(f):f.cs+'.'+f.ct+'|'+f.name;
+function relMigrate(){let ch=false;/* прежний ключ — одно имя связи: переносим на все связи с этим именем, чтобы ничего не потерять */
+  for(const k of Object.keys(S.notes.rel)){if(k.includes('|'))continue;const L=S.db.fks.filter(f=>f.name===k);if(!L.length)continue;
+    for(const f of L){const n=relKey(f);if(!(n in S.notes.rel))S.notes.rel[n]=S.notes.rel[k]}delete S.notes.rel[k];ch=true}
+  if(ch){clearTimeout(saveTimer);saveTimer=setTimeout(notesWrite,350)}}
 /* ---- всё отложенное сразу ---- */
 function flushAll(){if(S.db){notesFlush();setFlush()}if(SE.saveT)edSaveNow()}
 addEventListener('pagehide',flushAll);
@@ -3009,10 +3048,10 @@ palL.addEventListener('click',e=>{const r=e.target.closest('.pit');if(!r||r.data
 palEl.addEventListener('mousedown',e=>{if(e.target===palEl)palClose()});
 $('#btnPal').onclick=palOpen;
 addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palEl.classList.contains('on')?palClose():palOpen();return}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&isKey(e,'K')){e.preventDefault();palEl.classList.contains('on')?palClose():palOpen();return}
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.shiftKey){e.preventDefault();undo()}
-  else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo()}});
+  if((e.ctrlKey||e.metaKey)&&isKey(e,'Z')&&!e.shiftKey){e.preventDefault();undo()}
+  else if((e.ctrlKey||e.metaKey)&&(isKey(e,'Y')||(isKey(e,'Z')&&e.shiftKey))){e.preventDefault();redo()}});
 /* ---- меню «ещё» ---- */
 $('#btnMore').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showCtx(r.left,r.bottom+4,[
   {t:'☷ Список всех таблиц…',s:'T',f:tdOpen},{t:'⌗ Конструктор запросов…',s:'Q',f:()=>qbOpen()},'-',{h:'Экспорт'},{t:'Экспорт ERD: Mermaid / DBML / SVG / PNG…',f:openExport},{t:'Снимок вида (PNG)',f:()=>$('#btnPng').click()},'-',
@@ -3062,8 +3101,8 @@ try{const v=JSON.parse(localStorage.getItem('erdq.tcols')||'null');if(Array.isAr
 if(!TD.vis)TD.vis=new Set(TCOLS.filter(c=>!c.off).map(c=>c.k));
 /* вид списка: порядок и ширина столбцов, сортировка по нескольким столбцам, группировка, фильтры, итоги */
 const TDV={ord:null,cw:{},srt:[{k:'s',dir:1}],grp:[],agg:{rows:'sum',kb:'sum',cols:'sum'},cf:{},gcol:new Set()};
-try{const v=JSON.parse(localStorage.getItem('erdq.tview')||'null');if(v&&typeof v==='object'){if(Array.isArray(v.ord))TDV.ord=v.ord;if(v.cw)TDV.cw=v.cw;if(Array.isArray(v.srt)&&v.srt.length)TDV.srt=v.srt;if(Array.isArray(v.grp))TDV.grp=v.grp;if(v.agg)TDV.agg=v.agg;if(v.cf)TDV.cf=v.cf}}catch(e){}
-function tdViewSave(){try{localStorage.setItem('erdq.tview',JSON.stringify({ord:TDV.ord,cw:TDV.cw,srt:TDV.srt,grp:TDV.grp,agg:TDV.agg,cf:TDV.cf}))}catch(e){}}
+try{const v=JSON.parse(localStorage.getItem('erdq.tview')||'null');if(v&&typeof v==='object'){if(Array.isArray(v.ord))TDV.ord=v.ord;if(v.cw)TDV.cw=v.cw;if(Array.isArray(v.srt)&&v.srt.length)TDV.srt=v.srt;if(Array.isArray(v.grp))TDV.grp=v.grp;if(v.agg)TDV.agg=v.agg}}catch(e){}
+function tdViewSave(){try{localStorage.setItem('erdq.tview',JSON.stringify({ord:TDV.ord,cw:TDV.cw,srt:TDV.srt,grp:TDV.grp,agg:TDV.agg}))}catch(e){}saveSet()/* фильтры столбцов — в настройках базы */}
 const TD_AGG={sum:'сумма',avg:'среднее',min:'минимум',max:'максимум'};
 const tdColBy=k=>TCOLS.find(c=>c.k===k);
 function tdCols(){if(TD._c)return TD._c;const by=new Map(TCOLS.map(c=>[c.k,c])),ord=(TDV.ord||[]).filter(k=>by.has(k));for(const c of TCOLS)if(!ord.includes(c.k))ord.push(c.k);
@@ -3161,8 +3200,8 @@ function tdBlock(i,y,h){
      <div class="td" style="width:${CCOLS[4].w}px">${bd}</div>
      <div class="td" style="width:${CCOLS[5].w}px">${c.idn?'<span class="bdg id">IDENTITY</span>':''}</div>
      <div class="td" style="width:${CCOLS[6].w}px;font-family:var(--mono)" title="${escapeHtml(c.def||'')}">${escapeHtml(c.def||'')}</div>
-     <div class="td" style="width:${CCOLS[7].w}px;font-family:var(--mono)" title="${escapeHtml((out||[]).join('\\n'))}">${escapeHtml((out||[]).join(', '))}</div>
-     <div class="td" style="width:${CCOLS[8].w}px" title="${escapeHtml((inn||[]).slice(0,25).join('\\n'))}">${inn?inn.length+' '+(inn.length===1?'таблица':'табл.'):''}</div>
+     <div class="td" style="width:${CCOLS[7].w}px;font-family:var(--mono)" title="${escapeHtml((out||[]).join('\n'))}">${escapeHtml((out||[]).join(', '))}</div>
+     <div class="td" style="width:${CCOLS[8].w}px" title="${escapeHtml((inn||[]).slice(0,25).join('\n'))}">${inn?inn.length+' '+(inn.length===1?'таблица':'табл.'):''}</div>
      <div class="td" style="width:${CCOLS[9].w}px" title="${escapeHtml(c.d||'')}">${hlHtml(c.d||'',TD.toks)}</div>
      <div class="td" style="width:${CCOLS[10].w}px"><input class="tdin" data-cn="${escapeHtml(c.n)}" value="${escapeHtml(cd==null?(c.d||''):cd)}" placeholder="—"></div>
      <div class="td st" style="width:${CCOLS[11].w}px;text-align:center" data-a="cstar">${(S.notes.cstar||{})[key]?'<span style="color:#d9a514">★</span>':'☆'}</div></div>`});
@@ -3283,7 +3322,7 @@ $('#tdCsv2').onclick=()=>{tdMaps();let o=['Схема','Таблица','Тип 
     o+=[n.s,n.t,n.type==='V'?'VIEW':'TABLE',n.rows,c.i,c.n,c.y,c.len==null?'':c.len,c.prec==null?'':c.prec,c.scale==null?'':c.scale,c.nul?'YES':'NO',c.pk?'YES':'',(c.uq||S.uqCols.has(key))?'YES':'',c.idn?'YES':'',c.def||'',(TD.fkOut.get(key)||[]).join(', '),(TD.fkIn.get(key)||[]).length||'',descOf(n),c.d||'',S.notes.cols[key]||''].map(csvEsc).join(';')+'\n'}}
   download('erd_columns.csv','﻿'+o,'text/csv');toast('Строк (колонок) в CSV: '+fmtN(cnt),'ok')};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tblDlg').classList.contains('on')&&!$('#jpDlg').classList.contains('on')&&!qbIsOpen()&&!$('#edDlg').classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();if($('#tdColMenu').classList.contains('on'))$('#tdColMenu').classList.remove('on');else tdClose()}},true);
-addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='t'&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();tdOpen()}});
+addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(isKey(e,'T')&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();tdOpen()}});
 
 /* ================= main loop ================= */
 let mmLast=0;
@@ -4307,7 +4346,7 @@ addEventListener('keydown',e=>{if(!qbIsOpen()||$('#jpDlg').classList.contains('o
     if(k==='z'&&!e.shiftKey||e.code==='KeyZ'&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();qbHistGo(false)}
     else if(k==='y'||e.code==='KeyY'||((k==='z'||e.code==='KeyZ')&&e.shiftKey)){e.preventDefault();e.stopImmediatePropagation();qbHistGo(true)}}},true);
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key==='q'&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();qbOpen()}});
+  if(isKey(e,'Q')&&S.nodes.length&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();qbOpen()}});
 
 /* ================= МОДУЛИ: процедуры, функции, триггеры, view ================= */
 const MT={P:{l:'процедура',s:'PROC',c:'#3f6fd8'},PC:{l:'CLR-процедура',s:'PROC',c:'#3f6fd8'},FN:{l:'скалярная функция',s:'FN',c:'#7a4fd0'},FS:{l:'CLR-функция',s:'FN',c:'#7a4fd0'},
@@ -5092,7 +5131,7 @@ const helpOpen=()=>$('#helpDlg').classList.add('on'),helpClose=()=>$('#helpDlg')
 $('#btnHelp').onclick=helpOpen;$('#helpX').onclick=helpClose;$('#helpDlg').addEventListener('mousedown',e=>{if(e.target.id==='helpDlg')helpClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#helpDlg').classList.contains('on')){e.stopImmediatePropagation();helpClose();return}
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key==='?'&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
+  if(isHelpKey(e)&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
 function firstHint(){try{if(localStorage.getItem('erdq.hint1'))return}catch(e){return}
   const d=document.createElement('div');d.className='firstHint';d.innerHTML='<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
   $('#stage').appendChild(d);d.querySelector('button').onclick=()=>{d.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}
@@ -5103,7 +5142,7 @@ for(const id of ['#stage','#scrGraph'])$(id).addEventListener('scroll',e=>{const
 document.querySelectorAll('.step,.card,.pipe').forEach((el,i)=>el.style.animationDelay=(0.06*i)+'s');
 
 /* ================= SQL-РЕДАКТОР ================= */
-const SE={tabs:[],act:0,seq:1,loaded:false,ix:null,ana:null,acOn:false,acL:[],acSel:0,acFrom:0,acTo:0,acMode:'',prog:false,cw:7.8,ctx:null,
+const SE={tabs:[],act:0,seq:1,loaded:false,ix:null,ana:null,acOn:false,acL:[],acSel:0,acFrom:0,acTo:0,acMode:'',prog:false,dragOwn:false,cw:7.8,ctx:null,
   find:{on:false,hits:[],cur:-1,len:0},hov:-1,obj:null,rt:'obj',exp:new Set(),schOpen:new Set(),saveT:0,raw:null,lines:1,ls:[0],curLine:0,gN:-1,gC:-1,obRows:[],obVL:null,closeArm:-1,wsC:new Map()};
 const edTa=$('#edTa'),edHl=$('#edHl'),edGut=$('#edGut'),edScroll=$('#edScroll'),edAcEl=$('#edAc');
 const ED_LH=20,ED_PT=10,ED_PL=14,ED_IND='    ';
@@ -5327,6 +5366,9 @@ function edXY(off){const s=edTa.value,ln=edLineOf(off),ls=SE.ls[ln],le=ln+1<SE.l
 function edOffAt(cx,cy){const r=$('#edCodeBox').getBoundingClientRect(),y=cy-r.top-ED_PT,x=cx-r.left-ED_PL,ln=Math.floor(y/ED_LH);if(ln<0||ln>=SE.lines||x<0)return -1;
   const s=edTa.value,ls=SE.ls[ln],le=ln+1<SE.ls.length?SE.ls[ln+1]-1:s.length,lt=s.slice(ls,le);let lo=0,hi=lt.length;
   while(lo<hi){const m=(lo+hi+1)>>1;if(edTextW(lt.slice(0,m))<=x)lo=m;else hi=m-1}return lo>=lt.length?-1:ls+lo}
+/* ближайшая позиция в тексте к точке экрана */
+function edPosAt(cx,cy){const r=$('#edCodeBox').getBoundingClientRect(),ln=clamp(Math.floor((cy-r.top-ED_PT)/ED_LH),0,SE.lines-1),x=cx-r.left-ED_PL,s=edTa.value,ls=SE.ls[ln],le=ln+1<SE.ls.length?SE.ls[ln+1]-1:s.length,t=s.slice(ls,le);
+  let lo=0,hi=t.length;while(lo<hi){const m=(lo+hi+1)>>1;if(edTextW(t.slice(0,m))-SE.cw/2<=x)lo=m;else hi=m-1}return ls+lo}
 function edTokAt(off,left){const T=SE.ana?SE.ana.T:[];let lo=0,hi=T.length-1;while(lo<=hi){const m=(lo+hi)>>1,t=T[m];if(off<t.s)hi=m-1;else if(off>=t.e)lo=m+1;else{if(left&&off===t.s&&m>0&&T[m-1].t!=='ws')return m-1;return m}}return left&&T.length&&off===T[T.length-1].e?T.length-1:-1}
 function edEnsure(off){const c=edXY(off),gw=edGut.offsetWidth,W=edScroll.clientWidth,H=edScroll.clientHeight;
   if(c.y<edScroll.scrollTop+2)edScroll.scrollTop=c.y-ED_PT;else if(c.y+ED_LH>edScroll.scrollTop+H-4)edScroll.scrollTop=c.y+ED_LH-H+12;
@@ -5833,7 +5875,14 @@ $('#edJoin').onclick=()=>{if(!S.nodes.length)return toast('Сначала заг
 $('#edCopy').onclick=()=>copyTxt(edTa.value);
 $('#edDl').onclick=()=>{const t=SE.tabs[SE.act];download((t.name||'script').replace(/[\\/:*?"<>|]+/g,'_')+'.sql',edTa.value,'text/plain')};
 $('#edOpenF').onclick=()=>$('#edFile').click();
-$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f);e.target.value=''};
+function edOpenFile(f){const rd=new FileReader();rd.onload=()=>{if(!edIsOpen())edOpen();edNewTab(String(rd.result).replace(/^\ufeff/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f)}
+$('#edFile').onchange=e=>{const f=e.target.files[0];if(f)edOpenFile(f);e.target.value=''};
+/* перетаскивание из списка объектов: вставляем туда, куда показывает курсор. Выделенный текст внутри редактора двигает сам браузер */
+edTa.addEventListener('dragstart',()=>{SE.dragOwn=true});addEventListener('dragend',()=>{SE.dragOwn=false});
+const edDragOk=e=>!SE.dragOwn&&!hasFiles(e)&&[...e.dataTransfer.types].includes('text/plain');
+edScroll.addEventListener('dragover',e=>{if(!edDragOk(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';const p=edPosAt(e.clientX,e.clientY);if(document.activeElement!==edTa)edTa.focus({preventScroll:true});if(edTa.selectionStart!==p||edTa.selectionEnd!==p)edTa.setSelectionRange(p,p)});
+edScroll.addEventListener('drop',e=>{if(!edDragOk(e))return;const t=e.dataTransfer.getData('text/plain').replace(/\r\n?/g,'\n');e.preventDefault();if(!t)return;
+  const p=edPosAt(e.clientX,e.clientY),s=edTa.value,w=/[\p{L}\p{N}_@#$\]]/u;edReplace(p,p,(w.test(s[p-1]||'')?' ':'')+t+(w.test(s[p]||'')||s[p]==='['?' ':''));edFocus()});
 $('#edNoBrk').onchange=e=>{setBrk(!e.target.checked);SE.ix=null};
 ['edAutoAl','edAutoAc','edUpper'].forEach(id=>$('#'+id).addEventListener('change',()=>{try{localStorage.setItem('erdq.sqled.o',JSON.stringify({al:$('#edAutoAl').checked,ac:$('#edAutoAc').checked,up:$('#edUpper').checked}))}catch(e){}edFocus()}));
 $('#edHelpBtn').onclick=()=>$('#edHelp').classList.add('on');$('#edHelpX').onclick=()=>$('#edHelp').classList.remove('on');$('#edHelp').addEventListener('mousedown',e=>{if(e.target.id==='edHelp')$('#edHelp').classList.remove('on')});
@@ -5851,7 +5900,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||!edIsOpen())return;
   if(document.activeElement===edTa&&Date.now()-(SE.escT||0)>1500){SE.escT=Date.now();toast('Esc ещё раз — закрыть редактор (скрипты сохраняются)');return}
   SE.escT=0;edClose()},true);
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if((e.key==='e'||e.key==='у')&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();edOpen()}});
+  if(isKey(e,'E')&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();edOpen()}});
 
 /* ---------- вставка JOIN в нужное место запроса ---------- */
 function edSegClauses(g){const A=SE.ana,T=A.T,s=A.text;let d=0,from=-1,stop=-1,sel=-1,last=-1;
@@ -5897,7 +5946,7 @@ $('#jpEd').onclick=()=>{const tg=JP.tg[JP.sel];if(!tg)return toast('Выбери
   $('#trDense').onclick=()=>{S.dense=!S.dense;save();apply();refreshTableList()};
   $('#vpPhys').onclick=()=>{$('#viewPop').classList.remove('on');if(off)sideToggle();setSideTab('panePhys','tabPhys')};
   $('#phBack').onclick=()=>setSideTab('paneTables','tabTables');
-  addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.key==='х'){e.preventDefault();sideToggle()}});
+  addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.code==='BracketLeft'){e.preventDefault();sideToggle()}});
   apply()})();
 /* ---- верхняя панель: лишнее сворачивается по ступеням f1…f6, пока всё не поместится. Меряем саму панель, а не окно:
    ширина надписей зависит от шрифтов, а они у всех разные ---- */

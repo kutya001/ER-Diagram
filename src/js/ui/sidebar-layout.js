@@ -13,5 +13,5 @@
   $('#trDense').onclick=()=>{S.dense=!S.dense;save();apply();refreshTableList()};
   $('#vpPhys').onclick=()=>{$('#viewPop').classList.remove('on');if(off)sideToggle();setSideTab('panePhys','tabPhys')};
   $('#phBack').onclick=()=>setSideTab('paneTables','tabTables');
-  addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.key==='х'){e.preventDefault();sideToggle()}});
+  addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.code==='BracketLeft'){e.preventDefault();sideToggle()}});
   apply()})();

@@ -66,6 +66,7 @@
 @keyframes tout{to{opacity:0;transform:translateY(10px)}}
 .hiddenFile{display:none}
 @media(max-width:900px){#side{width:250px}#insp{width:100%}}
+.relrow .dir.ixPK,.relrow .dir.ixUQ,.relrow .dir.ixIX{background:#eef2f6;color:#33506b;font:700 9.5px var(--mono)}.relrow .dir.ixPK{background:#fdf0d5;color:#8a6410}.relrow .dir.ixUQ{background:#e3f1f1;color:#0b6c6e}
 
 #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:6px!important}#topbar>*{flex:none}#topbar .btn{padding:7px 9px}#topbar .brand{margin-right:0}#viewSeg button,#sizeSeg button{padding:7px 9px!important}#topbar .chipBtn{padding:5px 9px}
 .trow .tc{min-width:0;display:flex;flex-direction:column;gap:2px;flex:1}
@@ -75,7 +76,7 @@
 .flt .fx{grid-column:1/4;display:flex;gap:10px;align-items:center;font-weight:500}
 .phBtns{display:flex;gap:6px;padding:8px 12px 0;align-items:center;flex-wrap:wrap;font-size:11.5px}.phBtns select{border:1px solid var(--line);border-radius:6px;padding:4px;font-size:11.5px}
 .phRow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:6px 12px 0;font-size:11.5px;color:#33424f}.phRow b{font:600 11px var(--mono);color:var(--acc)}.phRow input{grid-column:1/3;width:100%;accent-color:var(--acc)}
-#ctx{position:fixed;z-index:130;display:none;min-width:240px;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px -10px rgba(21,32,43,.45);padding:5px;font-size:12.5px}
+#ctx{position:fixed;z-index:130;display:none;min-width:240px;max-width:340px;box-sizing:border-box;max-height:calc(100vh - 8px);max-height:calc(100dvh - 8px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px -10px rgba(21,32,43,.45);padding:5px;font-size:12.5px}
 #ctx.on{display:block}
 #ctx .hd{font:700 10px var(--mono);color:var(--mut);padding:6px 10px 3px;letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ctx .mi{padding:6px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px;align-items:center}#ctx .mi:hover{background:#fff1ec}

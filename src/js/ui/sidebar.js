@@ -15,6 +15,7 @@ function buildSidebar(){
 }
 function fltActive(){const F=S.flt;return F.rmin!=null||F.rmax!=null||F.cmin!=null||F.cmax!=null||F.lmin!=null||F.lmax!=null||F.note||F.star}
 function refreshTableList(){
+  if(!S.db)return;
   const q=normS(S.search),F=S.flt,toks=q?q.split(/\s+/).filter(Boolean):[];S.toks=toks;
   const hl=[...toks,...toks.flatMap(t=>t.includes('.')?t.split('.').filter(Boolean):[])];
   filteredIdx=[];
@@ -47,12 +48,12 @@ function refreshTableList(){
     let ch='';if(toks.length&&S.scope==='all'){const nd=hayOf(n,'nd'),miss=toks.filter(t=>!nd.includes(t));
       if(miss.length){const cs=n.cols.filter(c=>{const h=normS(c.n+' '+(S.notes.cols[n.key+'|'+c.n]||c.d||''));return miss.some(t=>h.includes(t))});
         if(cs.length)ch='<span style="font-style:normal;color:#0b6c6e">▸ '+(cs.length>1?'поля':'поле')+':</span> '+cs.slice(0,3).map(c=>'<b style="font-family:var(--mono);font-style:normal">'+hlHtml(c.n,hl)+'</b>'+((S.notes.cols[n.key+'|'+c.n]||c.d)?' — '+hlHtml(S.notes.cols[n.key+'|'+c.n]||c.d,hl):'')).join(', ')+(cs.length>3?' … +'+(cs.length-3):'')}}
-    return `<div class="trow${S.sel===i?' sel':''}" data-i="${i}">
+    return `<div class="trow${S.sel===i?' sel':''}${isHid(n)?' hid':''}" data-i="${i}">
       <span class="dot" style="background:${S.schemaColor[n.s]||'#999'}"></span>
       <div class="tc"><span class="nm${dmode?' dn':''}">${isStar(n)?'<span style="color:#d9a514">★</span> ':''}${hasNote(n)?'✎ ':''}${hlHtml(dmode?ds:n.t,hl)}</span>
       <span class="st"><b>${compact(n.rows)}</b> стр · <b>${n.cols.length}</b> кол · <b>${S.deg[i]|0}</b> связ${S.selfE&&S.selfE.has(i)?' <span title="есть самосвязь (иерархия)">↺</span>':''} · ${hlHtml(n.s,hl)}</span>
       <span class="ds" title="${escapeHtml(dmode?n.key:(ds||nt.n||''))}">${ch||(dmode?hlHtml(n.key,hl):(ds?hlHtml(ds,hl):(nt.n?'✎ '+hlHtml(nt.n,hl):'')))}</span></div>
-      ${rel?(i===S.sel?'<span class="vw" style="background:#f04e23">●</span>':rel.up.has(i)&&rel.dn.has(i)?'<span class="vw">⇄</span>':rel.up.has(i)?'<span class="vw">↖ род.</span>':rel.dn.has(i)?'<span class="vw" style="background:#d9a514">↙ дети</span>':''):''}${n.type==='V'?'<span class="vw">VIEW</span>':''}<span class="rw">${compact(n.rows)}</span></div>`;
+      ${rel?(i===S.sel?'<span class="vw" style="background:#f04e23">●</span>':rel.up.has(i)&&rel.dn.has(i)?'<span class="vw">⇄</span>':rel.up.has(i)?'<span class="vw">↖ род.</span>':rel.dn.has(i)?'<span class="vw" style="background:#d9a514">↙ дети</span>':''):''}${isHid(n)?'<span class="vw hidT" title="Скрыта на графе: схема, сама таблица или «скрыть изолированные»">скрыта</span>':''}${n.type==='V'?'<span class="vw">VIEW</span>':''}<span class="rw">${compact(n.rows)}</span></div>`;
   });
   vl.set(filteredIdx.length);wrap.classList.toggle('empty',!filteredIdx.length&&S.nodes.length>0);
   window._tvl=vl;

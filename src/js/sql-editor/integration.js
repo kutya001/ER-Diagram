@@ -8,7 +8,14 @@ $('#edJoin').onclick=()=>{if(!S.nodes.length)return toast('Сначала заг
 $('#edCopy').onclick=()=>copyTxt(edTa.value);
 $('#edDl').onclick=()=>{const t=SE.tabs[SE.act];download((t.name||'script').replace(/[\\/:*?"<>|]+/g,'_')+'.sql',edTa.value,'text/plain')};
 $('#edOpenF').onclick=()=>$('#edFile').click();
-$('#edFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{edNewTab(String(rd.result).replace(/^﻿/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f);e.target.value=''};
+function edOpenFile(f){const rd=new FileReader();rd.onload=()=>{if(!edIsOpen())edOpen();edNewTab(String(rd.result).replace(/^\ufeff/,''),f.name.replace(/\.(sql|txt)$/i,''));toast('Открыт '+f.name,'ok')};rd.readAsText(f)}
+$('#edFile').onchange=e=>{const f=e.target.files[0];if(f)edOpenFile(f);e.target.value=''};
+/* перетаскивание из списка объектов: вставляем туда, куда показывает курсор. Выделенный текст внутри редактора двигает сам браузер */
+edTa.addEventListener('dragstart',()=>{SE.dragOwn=true});addEventListener('dragend',()=>{SE.dragOwn=false});
+const edDragOk=e=>!SE.dragOwn&&!hasFiles(e)&&[...e.dataTransfer.types].includes('text/plain');
+edScroll.addEventListener('dragover',e=>{if(!edDragOk(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';const p=edPosAt(e.clientX,e.clientY);if(document.activeElement!==edTa)edTa.focus({preventScroll:true});if(edTa.selectionStart!==p||edTa.selectionEnd!==p)edTa.setSelectionRange(p,p)});
+edScroll.addEventListener('drop',e=>{if(!edDragOk(e))return;const t=e.dataTransfer.getData('text/plain').replace(/\r\n?/g,'\n');e.preventDefault();if(!t)return;
+  const p=edPosAt(e.clientX,e.clientY),s=edTa.value,w=/[\p{L}\p{N}_@#$\]]/u;edReplace(p,p,(w.test(s[p-1]||'')?' ':'')+t+(w.test(s[p]||'')||s[p]==='['?' ':''));edFocus()});
 $('#edNoBrk').onchange=e=>{setBrk(!e.target.checked);SE.ix=null};
 ['edAutoAl','edAutoAc','edUpper'].forEach(id=>$('#'+id).addEventListener('change',()=>{try{localStorage.setItem('erdq.sqled.o',JSON.stringify({al:$('#edAutoAl').checked,ac:$('#edAutoAc').checked,up:$('#edUpper').checked}))}catch(e){}edFocus()}));
 $('#edHelpBtn').onclick=()=>$('#edHelp').classList.add('on');$('#edHelpX').onclick=()=>$('#edHelp').classList.remove('on');$('#edHelp').addEventListener('mousedown',e=>{if(e.target.id==='edHelp')$('#edHelp').classList.remove('on')});
@@ -26,7 +33,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||!edIsOpen())return;
   if(document.activeElement===edTa&&Date.now()-(SE.escT||0)>1500){SE.escT=Date.now();toast('Esc ещё раз — закрыть редактор (скрипты сохраняются)');return}
   SE.escT=0;edClose()},true);
 addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
-  if((e.key==='e'||e.key==='у')&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();edOpen()}});
+  if(isKey(e,'E')&&!document.querySelector('.mdl.on')&&!$('#pal').classList.contains('on')){e.preventDefault();edOpen()}});
 
 /* ---------- вставка JOIN в нужное место запроса ---------- */
 function edSegClauses(g){const A=SE.ana,T=A.T,s=A.text;let d=0,from=-1,stop=-1,sel=-1,last=-1;

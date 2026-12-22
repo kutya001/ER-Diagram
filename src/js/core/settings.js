@@ -2,8 +2,12 @@
 const DEF_SET={lab:'name',scope:'nd',eOrtho:false,vm:'graph',mode:'schema',sizeBy:'rows',lbl:true,arr:false,iso:false,nb:'all',eLay:'LR',eCols:14,flt:null,local:null,hs:[]};
 let ssT=0;function saveSet(){if(!S.nodes.length)return;clearTimeout(ssT);ssT=setTimeout(setWrite,250)}
 const setFlush=()=>{if(ssT)setWrite()};
-function setWrite(){clearTimeout(ssT);ssT=0;try{localStorage.setItem('erdq.settings',JSON.stringify({vm:S.vm,mode:S.mode,sizeBy:S.sizeBy,
-  lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),iso:S.hideIso,nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope,flt:S.flt,hs:[...S.hiddenSch],
+/* внешний вид общий для всех баз; вид, фильтры, скрытые схемы и окрестность — у каждой базы свои */
+const setKey=()=>S.noteKey.replace('erdq.notes','erdq.view');
+const SET_ALL=['mode','sizeBy','lbl','arr','nb','eLay','eCols','eOrtho','lab','scope'];
+function setWrite(){clearTimeout(ssT);ssT=0;if(!S.nodes.length)return;try{localStorage.setItem('erdq.settings',JSON.stringify({mode:S.mode,sizeBy:S.sizeBy,
+  lbl:$('#tgLbl').classList.contains('on'),arr:$('#tgArr').classList.contains('on'),nb:S.nbMode,eLay:S.eLay,eCols:S.eCols,eOrtho:S.eOrtho,lab:S.lab,scope:S.scope}));
+  localStorage.setItem(setKey(),JSON.stringify({vm:S.vm,iso:S.hideIso,flt:S.flt,hs:[...S.hiddenSch],cf:TDV.cf,
   local:S.local&&S.nodes[S.local.root]?{k:S.nodes[S.local.root].key,d:S.local.depth,r:S.local.dir,label:S.local.label,keys:S.local.label?[...S.localSet].map(i=>S.nodes[i].key):undefined}:null}))}catch(e){}}
 ['click','change','input'].forEach(ev=>document.addEventListener(ev,saveSet,true));
 function applySet(d){
@@ -26,9 +30,13 @@ function applySet(d){
 }
 function clearCache(){
   if(!confirm('Очистить сохранённые настройки (физика, режимы, локальный режим, фильтры)?\nЗаметки и ваши шаблоны физики останутся.'))return;
-  try{localStorage.removeItem('erdq.phys');localStorage.removeItem('erdq.settings')}catch(e){}
+  try{for(const k of ['erdq.phys','erdq.settings',S.noteKey&&setKey()])if(k)localStorage.removeItem(k)}catch(e){}
   phLoad({});S.ph.paused=false;buildPhys();phSync();if(S.nodes.length)applySet(DEF_SET);toast('Кеш настроек очищен','ok')}
 buildPhys();vmUI();
-function applySaved(){try{applySet(JSON.parse(localStorage.getItem('erdq.settings')||'null'))}catch(e){}}
+function applySaved(){
+  const all=jsonOr(lsRead('erdq.settings'),{}),own=jsonOr(lsRead(setKey()),{}),d=Object.assign({},DEF_SET);
+  for(const k of SET_ALL)if(k in all)d[k]=all[k];
+  TDV.cf=own.cf&&typeof own.cf==='object'?own.cf:{};
+  try{applySet(Object.assign(d,own))}catch(e){console.warn('настройки не применены:',e)}}
 document.addEventListener('mousedown',()=>{},true);
 

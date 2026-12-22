@@ -36,12 +36,18 @@ function notesMerge(base,mine,theirs){
   return ch}
 /* показать изменённые заметки; поле, в котором сейчас печатают, не трогаем до выхода из карточки */
 let inspStale=false;
-function notesRefresh(virtToo){
+function notesRefresh(virtToo,force){
   refreshNoted();if(virtToo)resyncVirt();else computeVis();tagRender();tblListRefreshSel();
-  if(S.sel>=0){if($('#insp').contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))inspStale=true;else renderInsp()}
+  if(S.sel>=0){if(!force&&$('#insp').contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))inspStale=true;else renderInsp()}
   if($('#tblDlg').classList.contains('on')&&!$('#tblDlg').contains(document.activeElement))tdPaint();
   S.needDraw=true}
 $('#insp').addEventListener('focusout',()=>setTimeout(()=>{if(inspStale&&!$('#insp').contains(document.activeElement)){inspStale=false;if(S.sel>=0)renderInsp()}},0));
+/* ---- заметки к связям: ключ включает таблицу, потому что имя связи уникально только внутри схемы, а у догадок — вообще не уникально ---- */
+const relKey=f=>f.virt?'virt|'+vKey(f):f.cs+'.'+f.ct+'|'+f.name;
+function relMigrate(){let ch=false;/* прежний ключ — одно имя связи: переносим на все связи с этим именем, чтобы ничего не потерять */
+  for(const k of Object.keys(S.notes.rel)){if(k.includes('|'))continue;const L=S.db.fks.filter(f=>f.name===k);if(!L.length)continue;
+    for(const f of L){const n=relKey(f);if(!(n in S.notes.rel))S.notes.rel[n]=S.notes.rel[k]}delete S.notes.rel[k];ch=true}
+  if(ch){clearTimeout(saveTimer);saveTimer=setTimeout(notesWrite,350)}}
 /* ---- всё отложенное сразу ---- */
 function flushAll(){if(S.db){notesFlush();setFlush()}if(SE.saveT)edSaveNow()}
 addEventListener('pagehide',flushAll);

@@ -21,6 +21,7 @@ function locRings(root,m){const rx=S.px[root],ry=S.py[root],by={};for(const [v,d
     const a=by[d].sort((x,y)=>S.nodes[x].s.localeCompare(S.nodes[y].s)),circ=a.reduce((q,v)=>q+2*S.rad[v]+26,0);
     R=Math.max(R+150+S.rad[root],circ/TAU);a.forEach((v,j)=>{const t=TAU*j/a.length+d*.4;S.px[v]=rx+Math.cos(t)*R;S.py[v]=ry+Math.sin(t)*R;S.vx[v]=S.vy[v]=0})}}
 function setLocal(root,depth,dir){
+  if(!S.nodes.length)return;
   if(root==null||root<0){const had=!!S.local;S.local=null;S.localSet=null;
     const back=had&&locRestorePos();computeRad();computeVis();locUI();
     if(back){fitView(true);schedFit(400)}else{schedFit(500);bump(.6)}saveSet();return}
