@@ -48,7 +48,7 @@ cv.addEventListener('dblclick',e=>{
   const i=pick(mx,my);
   if(i>=0)centerOn(i,Math.max(S.view.k,1.5));else fitView(true);
 });
-function pick(mx,my){
+function pick(mx,my,tol){
   if(!S.nodes.length)return -1;
   if(!S.gridOk)buildGrid();
   const [wx,wy]=s2w(mx,my);
@@ -58,13 +58,16 @@ function pick(mx,my){
     for(let j=gHead[((Math.imul(gx,73856093)^Math.imul(gy,19349663))>>>0)&gMask];j>=0;j=gNext[j]){
       if(gCx[j]!==gx||gCy[j]!==gy||!S.vis[j])continue;
       const dx=S.px[j]-wx,dy=S.py[j]-wy,d=Math.sqrt(dx*dx+dy*dy)-S.rad[j];
-      if(d<Math.max(6,6/S.view.k)&&d<bd){bd=d;best=j}}
+      if(d<Math.max(6,(tol||6)/S.view.k)&&d<bd){bd=d;best=j}}
   }
   return best;
 }
+/* часть сцены, не закрытая карточкой: на телефоне карточка снизу, на широком экране — справа */
+function freeBox(){const p=['#insp','#minsp'].map(s=>$(s)).find(x=>x.classList.contains('open'));if(!p)return {w:vw,h:vh};
+  return isNarrow()?{w:vw,h:vh-Math.min(p.offsetHeight,vh*.75)}:{w:vw-Math.min(p.offsetWidth+8,vw*.75),h:vh}}
 function centerOn(i,kTarget){
   const k=kTarget||S.view.k;S.view.k=k;
-  S.view.x=vw/2-PX()[i]*k;S.view.y=vh/2-PY()[i]*k;
+  S.view.x=vw/2-PX()[i]*k;S.view.y=(isNarrow()?freeBox().h:vh)/2-PY()[i]*k;
   S.needDraw=true;mmDirty=true;
 }
 let fitTimers=[];
@@ -78,9 +81,9 @@ function fitView(anim){
     const r=S.rad[i];if(S.px[i]-r<x0)x0=S.px[i]-r;if(S.px[i]+r>x1)x1=S.px[i]+r;
     if(S.py[i]-r<y0)y0=S.py[i]-r;if(S.py[i]+r>y1)y1=S.py[i]+r}
   if(!any)return;
-  const W=vw-(($('#insp').classList.contains('open')||$('#minsp').classList.contains('open'))?Math.min(400,vw*.4):0);
-  const k=clamp(Math.min(W/(x1-x0+160),vh/(y1-y0+160)),.04,1.6);
-  S.view.k=k;S.view.x=W/2-(x0+x1)/2*k;S.view.y=vh/2-(y0+y1)/2*k;
+  const {w:W,h:H}=freeBox(),pad=isNarrow()?50:160;
+  const k=clamp(Math.min(W/(x1-x0+pad),H/(y1-y0+pad)),.04,1.6);
+  S.view.k=k;S.view.x=W/2-(x0+x1)/2*k;S.view.y=H/2-(y0+y1)/2*k;
   S.needDraw=true;mmDirty=true;
 }
 $('#hudIn').onclick=()=>{S.view.k=clamp(S.view.k*1.35,.04,8);S.needDraw=true;mmDirty=true};

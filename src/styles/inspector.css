@@ -65,7 +65,7 @@
 @keyframes tin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes tout{to{opacity:0;transform:translateY(10px)}}
 .hiddenFile{display:none}
-@media(max-width:900px){#side{width:250px}#insp{width:100%}}
+@media(max-width:900px){#side{width:250px}}
 .relrow .dir.ixPK,.relrow .dir.ixUQ,.relrow .dir.ixIX{background:#eef2f6;color:#33506b;font:700 9.5px var(--mono)}.relrow .dir.ixPK{background:#fdf0d5;color:#8a6410}.relrow .dir.ixUQ{background:#e3f1f1;color:#0b6c6e}
 
 #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:6px!important}#topbar>*{flex:none}#topbar .btn{padding:7px 9px}#topbar .brand{margin-right:0}#viewSeg button,#sizeSeg button{padding:7px 9px!important}#topbar .chipBtn{padding:5px 9px}

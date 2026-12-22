@@ -48,12 +48,12 @@ function bgMenu(){
   if(S.hiddenNodes.size)A.push({t:'Вернуть скрытые узлы',s:String(S.hiddenNodes.size),f:()=>$('#chipHidden').click()});
   if(S.hiddenSch.size)A.push({t:'Показать все схемы',f:()=>$('#schAll').click()});
   return A}
+function canvasMenu(i,ci,x,y){if(i>=0&&S.sel!==i)selectNode(i,false);showCtx(x,y,i>=0?nodeMenu(i,ci):bgMenu())}
 cv.addEventListener('contextmenu',e=>{
   e.preventDefault();if(!S.nodes.length)return;hideTip();
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let i=-1,ci=-1;
   if(S.vm==='erd'){const p=pickE(mx,my);i=p.i;ci=p.ci}else i=pick(mx,my);
-  if(i>=0&&S.sel!==i)selectNode(i,false);
-  showCtx(e.clientX,e.clientY,i>=0?nodeMenu(i,ci):bgMenu())});
+  canvasMenu(i,ci,e.clientX,e.clientY)});
 
 $('#tableListScroll').addEventListener('contextmenu',e=>{e.preventDefault();const r=e.target.closest('.trow');if(!r)return;showCtx(e.clientX,e.clientY,nodeMenu(+r.dataset.i,-1))});
 $('#fbX').onclick=()=>{if(S.local&&S.sel<0){setLocal(null);return}if(S.cust&&S.sel<0){S.cust=null;refreshTableList();computeVis()}else selectNode(-1,false)};

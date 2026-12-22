@@ -67,6 +67,7 @@ $('#tableListScroll').addEventListener('click',e=>{
   const i=+r.dataset.i;if(S.local&&!S.localSet.has(i))focusLocal(i);selectNode(i,true);
   if(S.vm==='erd'&&!S.eIn[i])erdBuild([i],e.shiftKey,e.shiftKey?0:null);
   centerOn(i,Math.max(S.view.k,.7));
+  if(isNarrow()&&!$('#side').classList.contains('off'))sideToggle();
 });
 $('#q').addEventListener('input',()=>{
   S.search=$('#q').value.trim();

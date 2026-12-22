@@ -1,0 +1,31 @@
+/* ===== телефон и планшет ===== */
+#cv{touch-action:none}
+@supports (height:100dvh){.screen{height:calc(100dvh - 56px)}}
+@media (pointer:coarse){
+  .trow,.crow,.qbC,.tr,.cr,.th{-webkit-touch-callout:none}
+  #ctx .mi{padding:10px 12px}
+  .hudBtn{width:42px;height:42px}
+}
+/* планшет в книжной ориентации: карточка поверх графа, но не на всю ширину */
+@media (max-width:900px){
+  #insp,#minsp{width:min(392px,92%)}
+  /* конструктор: SQL и советы — под шагами, а не третьим столбцом за краем экрана */
+  #qbGrid{grid-template-columns:minmax(200px,240px) minmax(0,1fr);grid-template-rows:minmax(0,1.6fr) minmax(200px,1fr)}#qbRight{grid-column:1/-1}
+}
+@media (max-width:700px){
+  /* список — выдвижная панель поверх графа, граф занимает весь экран */
+  #side{position:absolute;left:0;top:0;bottom:0;width:min(88vw,340px);z-index:40;box-shadow:0 0 40px -8px #15202b99}
+  #side.off{box-shadow:none}#sideRz{display:none}
+  /* карточка — снизу, чтобы таблицу на графе было видно */
+  #insp,#minsp{top:auto;bottom:0;left:0;right:0;width:100%;max-width:none;height:min(62%,560px);border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -12px 40px -14px #15202b88}
+  #mmWrap,#statusBar,#zoomLbl{display:none!important}
+  #erdBar{left:46px;right:62px;max-width:none!important;max-height:38%;overflow:auto}
+  .firstHint{left:46px;right:62px;transform:none;max-width:none}
+  #toasts{left:10px;right:10px;bottom:16px;max-width:none}
+  /* окна во весь экран */
+  .mdl .box{width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;border-radius:0;padding:10px}
+  #qbGrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:minmax(min-content,auto);overflow:auto}
+  #qbGrid>section{min-height:260px;max-height:none;overflow:visible}
+  #qbMidScr,#qbTabs{overflow:visible!important;max-height:none}
+}
+#topbar.f7 .brand,#topbar.f7 #btnSqlView,#topbar.f7 #btnHelp,#topbar.f7 #dbBadge,#topbar.f7 #btnViewTxt,#topbar.f7 .tbL3,#topbar.f7 #btnFit{display:none!important}

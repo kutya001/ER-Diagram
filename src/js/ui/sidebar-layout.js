@@ -1,7 +1,8 @@
 /* ---- левая панель: ширина, сворачивание, плотность списка; физика переехала в «Вид» ---- */
 (function(){const side=$('#side'),rz=$('#sideRz');let W=314,off=false;
   try{const v=JSON.parse(localStorage.getItem('erdq.side')||'{}');if(v.w)W=clamp(+v.w,240,640);off=!!v.off;S.dense=!!v.dense}catch(e){}
-  const save=()=>{try{localStorage.setItem('erdq.side',JSON.stringify({w:W,off,dense:!!S.dense}))}catch(e){}};
+  if(isNarrow())off=true;/* на телефоне сначала граф, список выезжает по кнопке */
+  const save=()=>{if(isNarrow())return;try{localStorage.setItem('erdq.side',JSON.stringify({w:W,off,dense:!!S.dense}))}catch(e){}};
   const apply=()=>{side.style.setProperty('--sideW',W+'px');side.classList.toggle('off',off);side.classList.toggle('dense',!!S.dense);$('#trDense').classList.toggle('on',!!S.dense);$('#trDense').textContent=S.dense?'☰ подробно':'≡ компактно';resize();S.needDraw=true;if(typeof mmDirty!=='undefined')mmDirty=true};
   let drag=null;
   rz.addEventListener('mousedown',e=>{e.preventDefault();drag={x:e.clientX,w:side.offsetWidth};rz.classList.add('on');document.body.style.cursor='col-resize'});

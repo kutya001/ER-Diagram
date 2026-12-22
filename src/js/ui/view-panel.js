@@ -10,7 +10,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#helpDlg').classList.cont
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(isHelpKey(e)&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
 function firstHint(){try{if(localStorage.getItem('erdq.hint1'))return}catch(e){return}
-  const d=document.createElement('div');d.className='firstHint';d.innerHTML='<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
+  const d=document.createElement('div');d.className='firstHint';d.innerHTML=isTouch()?'<span>Совет: <b>касание</b> таблицы — карточка и связи, <b>долгое нажатие</b> — все действия, <b>два пальца</b> — масштаб</span><button title="Больше не показывать">✕</button>':'<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
   $('#stage').appendChild(d);d.querySelector('button').onclick=()=>{d.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}
 
 /* сцена никогда не прокручивается (фокус/поиск браузера по скрытым панелям мог сдвинуть её) */

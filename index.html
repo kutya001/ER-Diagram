@@ -317,7 +317,7 @@ input,select,textarea{font:inherit;color:inherit}
 @keyframes tin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes tout{to{opacity:0;transform:translateY(10px)}}
 .hiddenFile{display:none}
-@media(max-width:900px){#side{width:250px}#insp{width:100%}}
+@media(max-width:900px){#side{width:250px}}
 .relrow .dir.ixPK,.relrow .dir.ixUQ,.relrow .dir.ixIX{background:#eef2f6;color:#33506b;font:700 9.5px var(--mono)}.relrow .dir.ixPK{background:#fdf0d5;color:#8a6410}.relrow .dir.ixUQ{background:#e3f1f1;color:#0b6c6e}
 
 #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:6px!important}#topbar>*{flex:none}#topbar .btn{padding:7px 9px}#topbar .brand{margin-right:0}#viewSeg button,#sizeSeg button{padding:7px 9px!important}#topbar .chipBtn{padding:5px 9px}
@@ -767,6 +767,37 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
 @media (max-width:1400px){#stage:has(#insp.open) #mmWrap,#stage:has(#minsp.open) #mmWrap{display:none!important}}
 .clrL{display:inline-flex;gap:4px;align-items:center;font:600 10.5px var(--body);color:var(--mut);text-transform:none;letter-spacing:0;cursor:pointer}
 #tblColor{width:26px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+/* ===== телефон и планшет ===== */
+#cv{touch-action:none}
+@supports (height:100dvh){.screen{height:calc(100dvh - 56px)}}
+@media (pointer:coarse){
+  .trow,.crow,.qbC,.tr,.cr,.th{-webkit-touch-callout:none}
+  #ctx .mi{padding:10px 12px}
+  .hudBtn{width:42px;height:42px}
+}
+/* планшет в книжной ориентации: карточка поверх графа, но не на всю ширину */
+@media (max-width:900px){
+  #insp,#minsp{width:min(392px,92%)}
+  /* конструктор: SQL и советы — под шагами, а не третьим столбцом за краем экрана */
+  #qbGrid{grid-template-columns:minmax(200px,240px) minmax(0,1fr);grid-template-rows:minmax(0,1.6fr) minmax(200px,1fr)}#qbRight{grid-column:1/-1}
+}
+@media (max-width:700px){
+  /* список — выдвижная панель поверх графа, граф занимает весь экран */
+  #side{position:absolute;left:0;top:0;bottom:0;width:min(88vw,340px);z-index:40;box-shadow:0 0 40px -8px #15202b99}
+  #side.off{box-shadow:none}#sideRz{display:none}
+  /* карточка — снизу, чтобы таблицу на графе было видно */
+  #insp,#minsp{top:auto;bottom:0;left:0;right:0;width:100%;max-width:none;height:min(62%,560px);border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -12px 40px -14px #15202b88}
+  #mmWrap,#statusBar,#zoomLbl{display:none!important}
+  #erdBar{left:46px;right:62px;max-width:none!important;max-height:38%;overflow:auto}
+  .firstHint{left:46px;right:62px;transform:none;max-width:none}
+  #toasts{left:10px;right:10px;bottom:16px;max-width:none}
+  /* окна во весь экран */
+  .mdl .box{width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;border-radius:0;padding:10px}
+  #qbGrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:minmax(min-content,auto);overflow:auto}
+  #qbGrid>section{min-height:260px;max-height:none;overflow:visible}
+  #qbMidScr,#qbTabs{overflow:visible!important;max-height:none}
+}
+#topbar.f7 .brand,#topbar.f7 #btnSqlView,#topbar.f7 #btnHelp,#topbar.f7 #dbBadge,#topbar.f7 #btnViewTxt,#topbar.f7 .tbL3,#topbar.f7 #btnFit{display:none!important}
 </style>
 </head>
 <body>
@@ -781,7 +812,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
   <button class="btn" id="btnSqlView" title="SQL-скрипт выгрузки метаданных базы в JSON">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span class="tbL">Выгрузка</span>
   </button>
-  <button class="btn acc" id="btnLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16"/></svg>Загрузить<span class="tbL2">&nbsp;JSON</span></button>
+  <button class="btn acc" id="btnLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16"/></svg><span class="tbL3">Загрузить</span><span class="tbL2">&nbsp;JSON</span></button>
   <button class="btn dark" id="btnDemo">Демо</button>
   <button class="btn" id="btnTbl" title="Список всех таблиц: сортировка, группировка, фильтры (T)">☷<span class="tbL">&nbsp;Таблицы</span></button><button class="btn" id="btnQb" title="Конструктор запросов (Q)">⌗<span class="tbL">&nbsp;Конструктор</span></button><button class="btn" id="btnEd" title="SQL-редактор с подсказками (E)">✎<span class="tbL">&nbsp;SQL-редактор</span></button><button class="btn" id="btnMore" title="Ещё: экспорт, заметки, документация, демо-база">⋯</button><button class="btn" id="btnPal" title="Палитра команд (Ctrl+K)">⌘K</button>
   <div class="tbSep"></div>
@@ -1198,6 +1229,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
       <div class="hRow"><span><kbd>Esc</kbd></span><span>закрыть окно / снять выделение / выйти из окрестности</span></div>
       <div class="hRow"><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span><span>отмена / повтор правок заметок</span></div>
       <div class="hRow"><span><kbd>?</kbd></span><span>эта справка</span></div>
+      <div class="hRow"><span>Телефон, планшет</span><span>палец — сдвиг, два пальца — масштаб, касание — карточка, долгое нажатие — меню</span></div>
     </div>
   </div>
   <div class="m2">Установить как приложение: кнопка «⊕ Установить» вверху или меню «⋯». Приложение открывается в своём окне и работает без интернета.</div>
@@ -2022,7 +2054,7 @@ cv.addEventListener('dblclick',e=>{
   const i=pick(mx,my);
   if(i>=0)centerOn(i,Math.max(S.view.k,1.5));else fitView(true);
 });
-function pick(mx,my){
+function pick(mx,my,tol){
   if(!S.nodes.length)return -1;
   if(!S.gridOk)buildGrid();
   const [wx,wy]=s2w(mx,my);
@@ -2032,13 +2064,16 @@ function pick(mx,my){
     for(let j=gHead[((Math.imul(gx,73856093)^Math.imul(gy,19349663))>>>0)&gMask];j>=0;j=gNext[j]){
       if(gCx[j]!==gx||gCy[j]!==gy||!S.vis[j])continue;
       const dx=S.px[j]-wx,dy=S.py[j]-wy,d=Math.sqrt(dx*dx+dy*dy)-S.rad[j];
-      if(d<Math.max(6,6/S.view.k)&&d<bd){bd=d;best=j}}
+      if(d<Math.max(6,(tol||6)/S.view.k)&&d<bd){bd=d;best=j}}
   }
   return best;
 }
+/* часть сцены, не закрытая карточкой: на телефоне карточка снизу, на широком экране — справа */
+function freeBox(){const p=['#insp','#minsp'].map(s=>$(s)).find(x=>x.classList.contains('open'));if(!p)return {w:vw,h:vh};
+  return isNarrow()?{w:vw,h:vh-Math.min(p.offsetHeight,vh*.75)}:{w:vw-Math.min(p.offsetWidth+8,vw*.75),h:vh}}
 function centerOn(i,kTarget){
   const k=kTarget||S.view.k;S.view.k=k;
-  S.view.x=vw/2-PX()[i]*k;S.view.y=vh/2-PY()[i]*k;
+  S.view.x=vw/2-PX()[i]*k;S.view.y=(isNarrow()?freeBox().h:vh)/2-PY()[i]*k;
   S.needDraw=true;mmDirty=true;
 }
 let fitTimers=[];
@@ -2052,9 +2087,9 @@ function fitView(anim){
     const r=S.rad[i];if(S.px[i]-r<x0)x0=S.px[i]-r;if(S.px[i]+r>x1)x1=S.px[i]+r;
     if(S.py[i]-r<y0)y0=S.py[i]-r;if(S.py[i]+r>y1)y1=S.py[i]+r}
   if(!any)return;
-  const W=vw-(($('#insp').classList.contains('open')||$('#minsp').classList.contains('open'))?Math.min(400,vw*.4):0);
-  const k=clamp(Math.min(W/(x1-x0+160),vh/(y1-y0+160)),.04,1.6);
-  S.view.k=k;S.view.x=W/2-(x0+x1)/2*k;S.view.y=vh/2-(y0+y1)/2*k;
+  const {w:W,h:H}=freeBox(),pad=isNarrow()?50:160;
+  const k=clamp(Math.min(W/(x1-x0+pad),H/(y1-y0+pad)),.04,1.6);
+  S.view.k=k;S.view.x=W/2-(x0+x1)/2*k;S.view.y=H/2-(y0+y1)/2*k;
   S.needDraw=true;mmDirty=true;
 }
 $('#hudIn').onclick=()=>{S.view.k=clamp(S.view.k*1.35,.04,8);S.needDraw=true;mmDirty=true};
@@ -2262,6 +2297,7 @@ $('#tableListScroll').addEventListener('click',e=>{
   const i=+r.dataset.i;if(S.local&&!S.localSet.has(i))focusLocal(i);selectNode(i,true);
   if(S.vm==='erd'&&!S.eIn[i])erdBuild([i],e.shiftKey,e.shiftKey?0:null);
   centerOn(i,Math.max(S.view.k,.7));
+  if(isNarrow()&&!$('#side').classList.contains('off'))sideToggle();
 });
 $('#q').addEventListener('input',()=>{
   S.search=$('#q').value.trim();
@@ -2490,9 +2526,9 @@ function erdFit(){
   if(!S.eList.length){S.needDraw=true;return}
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const v of S.eList){x0=Math.min(x0,S.ex[v]-S.eW[v]/2);x1=Math.max(x1,S.ex[v]+S.eW[v]/2);y0=Math.min(y0,S.ey[v]-S.eH[v]/2);y1=Math.max(y1,S.ey[v]+S.eH[v]/2)}
-  const W=vw-(($('#insp').classList.contains('open')||$('#minsp').classList.contains('open'))?400:0);
-  const k=clamp(Math.min(W/(x1-x0+140),(vh-90)/(y1-y0+140)),.06,1.1),V=S.vm==='erd'?S.view:(S.vSave.erd=S.vSave.erd||{x:0,y:0,k:1});
-  V.k=k;V.x=W/2-(x0+x1)/2*k;V.y=(vh+60)/2-(y0+y1)/2*k;S.needDraw=true;mmDirty=true}
+  const {w:W,h:H}=freeBox(),pad=isNarrow()?30:140;
+  const k=clamp(Math.min(W/(x1-x0+pad),(H-90)/(y1-y0+pad)),.06,1.1),V=S.vm==='erd'?S.view:(S.vSave.erd=S.vSave.erd||{x:0,y:0,k:1});
+  V.k=k;V.x=W/2-(x0+x1)/2*k;V.y=(H+60)/2-(y0+y1)/2*k;S.needDraw=true;mmDirty=true}
 function pickE(mx,my){
   const [wx,wy]=s2w(mx,my),L=S.eList;
   for(let q=L.length-1;q>=0;q--){const i=L[q],w=S.eW[i],h=S.eH[i];
@@ -2629,12 +2665,12 @@ function bgMenu(){
   if(S.hiddenNodes.size)A.push({t:'Вернуть скрытые узлы',s:String(S.hiddenNodes.size),f:()=>$('#chipHidden').click()});
   if(S.hiddenSch.size)A.push({t:'Показать все схемы',f:()=>$('#schAll').click()});
   return A}
+function canvasMenu(i,ci,x,y){if(i>=0&&S.sel!==i)selectNode(i,false);showCtx(x,y,i>=0?nodeMenu(i,ci):bgMenu())}
 cv.addEventListener('contextmenu',e=>{
   e.preventDefault();if(!S.nodes.length)return;hideTip();
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let i=-1,ci=-1;
   if(S.vm==='erd'){const p=pickE(mx,my);i=p.i;ci=p.ci}else i=pick(mx,my);
-  if(i>=0&&S.sel!==i)selectNode(i,false);
-  showCtx(e.clientX,e.clientY,i>=0?nodeMenu(i,ci):bgMenu())});
+  canvasMenu(i,ci,e.clientX,e.clientY)});
 
 $('#tableListScroll').addEventListener('contextmenu',e=>{e.preventDefault();const r=e.target.closest('.trow');if(!r)return;showCtx(e.clientX,e.clientY,nodeMenu(+r.dataset.i,-1))});
 $('#fbX').onclick=()=>{if(S.local&&S.sel<0){setLocal(null);return}if(S.cust&&S.sel<0){S.cust=null;refreshTableList();computeVis()}else selectNode(-1,false)};
@@ -2642,6 +2678,40 @@ function setLab(m){S.lab=m;document.querySelectorAll('#labSeg button').forEach(b
   refreshTableList();S.needDraw=true;if(S.sel>=0&&tip)hideTip();saveSet()}
 document.querySelectorAll('#labSeg button').forEach(b=>b.onclick=()=>setLab(b.dataset.lab));
 $('#scopeSel').onchange=e=>{S.scope=e.target.value;refreshTableList();computeVis();saveSet()};
+/* ================= граф и ERD пальцем: сдвиг, масштаб двумя пальцами, касание, долгое нажатие ================= */
+(function(){let T=null,hold=0,tap=null;
+  const at=t=>{const r=cv.getBoundingClientRect();return [t.clientX-r.left,t.clientY-r.top]};
+  const hit=(x,y)=>S.vm==='erd'?pickE(x,y):{i:pick(x,y,22),ci:-1};/* палец толще курсора: ищем узел в радиусе 22 px */
+  const pan=(t,moved)=>{const [x,y]=at(t);T={n:1,x,y,vx:S.view.x,vy:S.view.y,moved:!!moved}};
+  const pinch=L=>{const a=at(L[0]),b=at(L[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;return {x,y,d:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))}};
+  cv.addEventListener('touchstart',e=>{if(!S.nodes.length)return;e.preventDefault();cancelFit();hideTip();hideCtx();clearTimeout(hold);if(document.activeElement)document.activeElement.blur();
+    if(e.touches.length===1){pan(e.touches[0]);const {clientX,clientY}=e.touches[0];
+      hold=setTimeout(()=>{if(!T||T.n!==1||T.moved)return;T.moved=true;const p=hit(T.x,T.y);if(navigator.vibrate)navigator.vibrate(15);canvasMenu(p.i,p.ci,clientX,clientY)},480)}
+    else if(e.touches.length===2)T=Object.assign(pinch(e.touches),{n:2,k:S.view.k,vx:S.view.x,vy:S.view.y})},{passive:false});
+  cv.addEventListener('touchmove',e=>{if(!T)return;e.preventDefault();
+    if(T.n===2&&e.touches.length>=2){const p=pinch(e.touches),k=clamp(T.k*p.d/T.d,.04,8);S.view.k=k;S.view.x=p.x-(T.x-T.vx)*k/T.k;S.view.y=p.y-(T.y-T.vy)*k/T.k}
+    else if(T.n===1){const [x,y]=at(e.touches[0]);if(!T.moved&&Math.hypot(x-T.x,y-T.y)<9)return;
+      if(!T.moved){T.moved=true;clearTimeout(hold)}S.view.x=T.vx+x-T.x;S.view.y=T.vy+y-T.y}
+    S.needDraw=true;mmDirty=true},{passive:false});
+  const end=e=>{if(!T)return;e.preventDefault();clearTimeout(hold);if(e.touches.length===1){pan(e.touches[0],true);return}if(e.touches.length)return;
+    const t=T;T=null;if(t.n!==1||t.moved||e.type==='touchcancel')return;
+    const now=Date.now();if(tap&&now-tap.t<320&&Math.hypot(t.x-tap.x,t.y-tap.y)<30){tap=null;/* двойное касание — приблизить */
+      const k=clamp(S.view.k*1.8,.04,8);S.view.x=t.x-(t.x-S.view.x)*k/S.view.k;S.view.y=t.y-(t.y-S.view.y)*k/S.view.k;S.view.k=k;S.needDraw=true;mmDirty=true;return}
+    tap={t:now,x:t.x,y:t.y};const p=hit(t.x,t.y);
+    if(p.i>=0){selectNode(p.i,true);if(p.ci>=0)focusCol(p.ci);
+      /* карточка не должна закрыть выбранную таблицу */
+      const F=freeBox(),x=PX()[p.i]*S.view.k+S.view.x,y=PY()[p.i]*S.view.k+S.view.y;if(x>F.w-30)S.view.x-=x-F.w/2;if(y>F.h*.85)S.view.y-=y-F.h/2;S.needDraw=true;mmDirty=true}else selectNode(-1,false)};
+  cv.addEventListener('touchend',end,{passive:false});cv.addEventListener('touchcancel',end,{passive:false});
+  /* поле, которого коснулись в ERD, прокручиваем в карточке к началу */
+  const focusCol=ci=>{$('#colList').scrollTop=ci*54};
+  /* iPhone и iPad не присылают contextmenu по долгому нажатию — на списках делаем это сами */
+  if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){let h=0,p=null,eat=false;
+    document.addEventListener('touchstart',e=>{clearTimeout(h);eat=false;const el=e.target;if(e.touches.length!==1||el===cv||!el.closest||!el.closest('.trow,.crow,.qbC,.tr,.cr,.th'))return;p=e.touches[0];
+      h=setTimeout(()=>{eat=true;el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:p.clientX,clientY:p.clientY}))},550)},{passive:true});
+    document.addEventListener('touchmove',e=>{const t=e.touches[0];if(p&&Math.hypot(t.clientX-p.clientX,t.clientY-p.clientY)>9)clearTimeout(h)},{passive:true});
+    document.addEventListener('touchend',e=>{clearTimeout(h);if(eat){eat=false;e.preventDefault()}},{passive:false})}
+})();
+const isTouch=()=>matchMedia('(pointer:coarse)').matches,isNarrow=()=>innerWidth<=700;
 /* ================= notes UI ================= */
 $('#iNote').addEventListener('input',()=>{if(S.sel<0)return;tnote(S.nodes[S.sel].key).n=$('#iNote').value;saveNotes()});
 $('#btnStar').onclick=()=>{if(S.sel>=0)toggleStar(S.sel)};
@@ -5157,7 +5227,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#helpDlg').classList.cont
   const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(isHelpKey(e)&&!document.querySelector('.mdl.on')){e.preventDefault();helpOpen()}},true);
 function firstHint(){try{if(localStorage.getItem('erdq.hint1'))return}catch(e){return}
-  const d=document.createElement('div');d.className='firstHint';d.innerHTML='<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
+  const d=document.createElement('div');d.className='firstHint';d.innerHTML=isTouch()?'<span>Совет: <b>касание</b> таблицы — карточка и связи, <b>долгое нажатие</b> — все действия, <b>два пальца</b> — масштаб</span><button title="Больше не показывать">✕</button>':'<span>Совет: <b>клик</b> по таблице — карточка и связи, <b>правый клик</b> — все действия, <b>◎ Окрестность</b> — только её соседи. Справка — клавиша <b>?</b></span><button title="Больше не показывать">✕</button>';
   $('#stage').appendChild(d);d.querySelector('button').onclick=()=>{d.remove();try{localStorage.setItem('erdq.hint1','1')}catch(e){}}}
 
 /* сцена никогда не прокручивается (фокус/поиск браузера по скрытым панелям мог сдвинуть её) */
@@ -5963,7 +6033,8 @@ $('#jpEd').onclick=()=>{const tg=JP.tg[JP.sel];if(!tg)return toast('Выбери
 /* ---- левая панель: ширина, сворачивание, плотность списка; физика переехала в «Вид» ---- */
 (function(){const side=$('#side'),rz=$('#sideRz');let W=314,off=false;
   try{const v=JSON.parse(localStorage.getItem('erdq.side')||'{}');if(v.w)W=clamp(+v.w,240,640);off=!!v.off;S.dense=!!v.dense}catch(e){}
-  const save=()=>{try{localStorage.setItem('erdq.side',JSON.stringify({w:W,off,dense:!!S.dense}))}catch(e){}};
+  if(isNarrow())off=true;/* на телефоне сначала граф, список выезжает по кнопке */
+  const save=()=>{if(isNarrow())return;try{localStorage.setItem('erdq.side',JSON.stringify({w:W,off,dense:!!S.dense}))}catch(e){}};
   const apply=()=>{side.style.setProperty('--sideW',W+'px');side.classList.toggle('off',off);side.classList.toggle('dense',!!S.dense);$('#trDense').classList.toggle('on',!!S.dense);$('#trDense').textContent=S.dense?'☰ подробно':'≡ компактно';resize();S.needDraw=true;if(typeof mmDirty!=='undefined')mmDirty=true};
   let drag=null;
   rz.addEventListener('mousedown',e=>{e.preventDefault();drag={x:e.clientX,w:side.offsetWidth};rz.classList.add('on');document.body.style.cursor='col-resize'});
@@ -5977,9 +6048,9 @@ $('#jpEd').onclick=()=>{const tg=JP.tg[JP.sel];if(!tg)return toast('Выбери
   $('#phBack').onclick=()=>setSideTab('paneTables','tabTables');
   addEventListener('keydown',e=>{const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.mdl.on'))return;if(e.key==='['||e.code==='BracketLeft'){e.preventDefault();sideToggle()}});
   apply()})();
-/* ---- верхняя панель: лишнее сворачивается по ступеням f1…f6, пока всё не поместится. Меряем саму панель, а не окно:
+/* ---- верхняя панель: лишнее сворачивается по ступеням f1…f7, пока всё не поместится. Меряем саму панель, а не окно:
    ширина надписей зависит от шрифтов, а они у всех разные ---- */
-(function(){const bar=$('#topbar'),badge=$('#dbBadge'),N=6;let raf=0;
+(function(){const bar=$('#topbar'),badge=$('#dbBadge'),N=7;let raf=0;
   /* пока показан сервер (до f2), строка с базой должна быть видна целиком; дальше хватит начала имени */
   const over=()=>bar.scrollWidth>bar.clientWidth+1||(badge.offsetParent&&(bar.classList.contains('f2')?badge.offsetWidth<Math.min(110,badge.scrollWidth):badge.scrollWidth>badge.clientWidth+1));
   function fit(){for(let k=1;k<=N;k++)bar.classList.remove('f'+k);for(let k=1;k<=N&&over();k++)bar.classList.add('f'+k)}

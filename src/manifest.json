@@ -13,7 +13,8 @@
     "sql-editor.css",
     "query-builder.css",
     "table-grid.css",
-    "layout.css"
+    "layout.css",
+    "narrow.css"
   ],
   "html": [
     "topbar.html",
@@ -51,6 +52,7 @@
     "graph/local-graph.js",
     "graph/erd.js",
     "ui/context-menu.js",
+    "graph/touch.js",
     "ui/notes-filters.js",
     "ui/physics-panel.js",
     "core/settings.js",

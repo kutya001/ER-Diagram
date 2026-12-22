@@ -64,9 +64,9 @@ function erdFit(){
   if(!S.eList.length){S.needDraw=true;return}
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const v of S.eList){x0=Math.min(x0,S.ex[v]-S.eW[v]/2);x1=Math.max(x1,S.ex[v]+S.eW[v]/2);y0=Math.min(y0,S.ey[v]-S.eH[v]/2);y1=Math.max(y1,S.ey[v]+S.eH[v]/2)}
-  const W=vw-(($('#insp').classList.contains('open')||$('#minsp').classList.contains('open'))?400:0);
-  const k=clamp(Math.min(W/(x1-x0+140),(vh-90)/(y1-y0+140)),.06,1.1),V=S.vm==='erd'?S.view:(S.vSave.erd=S.vSave.erd||{x:0,y:0,k:1});
-  V.k=k;V.x=W/2-(x0+x1)/2*k;V.y=(vh+60)/2-(y0+y1)/2*k;S.needDraw=true;mmDirty=true}
+  const {w:W,h:H}=freeBox(),pad=isNarrow()?30:140;
+  const k=clamp(Math.min(W/(x1-x0+pad),(H-90)/(y1-y0+pad)),.06,1.1),V=S.vm==='erd'?S.view:(S.vSave.erd=S.vSave.erd||{x:0,y:0,k:1});
+  V.k=k;V.x=W/2-(x0+x1)/2*k;V.y=(H+60)/2-(y0+y1)/2*k;S.needDraw=true;mmDirty=true}
 function pickE(mx,my){
   const [wx,wy]=s2w(mx,my),L=S.eList;
   for(let q=L.length-1;q>=0;q--){const i=L[q],w=S.eW[i],h=S.eH[i];
