@@ -20,7 +20,9 @@ const edUnq=v=>v[0]==='['?v.slice(1,v.endsWith(']')?-1:undefined).replace(/]]/g,
 
 /* ---------- разбор: таблицы, псевдонимы, колонки, проверки ---------- */
 const ED_TABKW={FROM:'from',JOIN:'join',APPLY:'apply',INTO:'into',UPDATE:'upd',USING:'from',MERGE:'into',EXEC:'exec',EXECUTE:'exec'};
-const ED_CLKW={WHERE:'where',HAVING:'having',SELECT:'select',SET:'set',ON:'on',GROUP:'group',ORDER:'order',VALUES:'values',UNION:'',EXCEPT:'',INTERSECT:'',OUTPUT:'',WHEN:'',OPTION:''};
+const ED_CLKW={WHERE:'where',HAVING:'having',SELECT:'select',SET:'set',ON:'on',GROUP:'group',ORDER:'order',VALUES:'values',UNION:'',EXCEPT:'',INTERSECT:'',OUTPUT:'',WHEN:'',OPTION:'',FOR:''};
+/* имя с другой базой (Другая.dbo.T): проверить его по нашей выгрузке нельзя */
+const edForeign=p=>p.length>=3&&!!p[p.length-3]&&!!S.db&&normS(p[p.length-3])!==normS(S.db.meta.db||'');
 const ED_STRUCT=new Set('SELECT FROM WHERE JOIN ON AS INNER LEFT RIGHT FULL CROSS OUTER APPLY GROUP ORDER BY HAVING UNION SET VALUES WITH INTO UPDATE DELETE INSERT AND OR NOT EXEC EXECUTE TOP DISTINCT CASE WHEN THEN ELSE END GO USING MERGE OUTPUT OPTION'.split(' '));
 const ED_JPRE=new Set(['AS','OUTER','INNER','LEFT','RIGHT','FULL','CROSS','LOOP','HASH','MERGE','REMOTE']);
 const ED_STOP=new Set(['SELECT','INSERT','UPDATE','DELETE','MERGE','EXEC','EXECUTE','DECLARE','IF','WHILE','BEGIN','END','PRINT','RETURN','TRUNCATE','DROP','CREATE','ALTER','WITH']);
@@ -60,9 +62,11 @@ function edAnalyze(text){
       if(u==='GO'){endSeg(k);newSeg(k+1);depth=0;stk.length=0;expTab=null;cl='';continue}
       if(ED_STOP.has(u)&&depth===0&&seg.dml&&!(u==='WITH'&&sig[p+1]!=null&&V(sig[p+1])==='('))closeDml();
       if((u==='UPDATE'||u==='DELETE')&&depth===0){const pu=U(sig[p-1]),nv=sig[p+1]!=null?V(sig[p+1]):'';
-        if(!['ON','FOR','AFTER','OF','INSTEAD'].includes(pu)&&nv!==','&&nv!=='('&&!(p>0&&V(sig[p-1])===','))seg.dml={k,u,where:false}}
+        if(!['ON','FOR','AFTER','OF','INSTEAD','THEN'].includes(pu)&&nv!==','&&nv!=='('&&!(p>0&&V(sig[p-1])===','))seg.dml={k,u,where:false}}
       if((u==='WHERE'||u==='JOIN'||u==='APPLY'||(u==='CURRENT'&&U(sig[p-1])==='OF'))&&depth===0&&seg.dml)seg.dml.where=true;
       if(u==='CROSS')crossJ=true;
+      if((u==='PIVOT'||u==='UNPIVOT')&&sig[p+1]!=null&&V(sig[p+1])==='('){const q=matchParen(p+1),ap=q>0?aliasAt(q+1):-1;
+        if(ap>0){const ak=sig[ap],ref={derived:true,alias:edUnq(V(ak)),k0:k,ak};done[ak]=1;info[ak]={c:'al'};seg.refs.push(ref);seg.als.set(normS(ref.alias),ref)}expTab=null;continue}
       if(ED_TABKW[u]){
         if(u==='UPDATE'&&(sig[p+1]!=null&&V(sig[p+1])==='('))continue;      // IF UPDATE(col) в триггерах
         if(u==='FROM'&&[1,2,3].some(d=>U(sig[p-d])==='FETCH')){expTab=null;continue}
@@ -89,11 +93,11 @@ function edAnalyze(text){
         if(tk.t==='tmp'){ref.tmp=true;info[k]={c:'st'}}
         else if(call&&fu&&(ED_FNS[fu]||ED_KWFN.has(fu)||/^OPEN/.test(fu))){ref.fn=true;info[k]={c:'sf'}}
         else if(one&&seg.ctes.has(one)){ref.cte=true;info[k]={c:'tb'}}
-        else{const r=edResolve(parts);
+        else{const r=edForeign(parts)?null:edResolve(parts);
           if(r&&r.n){ref.n=r.n.i;toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'tb',n:r.n.i}:{c:'si',n:r.n.i}})}
           else if(r&&r.m){ref.m=r.m;toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'md',m:r.m}:{c:'si'}})}
           else{ref.unres=true;seg.unres.push(ref)}}
-        let ap=q+1;if(call&&(ref.m||ref.unres||ref.fn)){const c2=matchParen(q+1);if(c2>0)ap=c2+1}
+        let ap=q+1;if(call&&(ref.m||ref.unres||ref.fn)){const c2=matchParen(q+1);if(c2>0)ap=c2+1;/* OPENJSON(…) WITH (…) AS x */if(ref.fn&&U(sig[ap])==='WITH'&&sig[ap+1]!=null&&V(sig[ap+1])==='('){const c3=matchParen(ap+1);if(c3>0)ap=c3+1}}
         const a=aliasAt(ap);
         if(a>0){const ak=sig[a];done[ak]=1;ref.alias=edUnq(V(ak));ref.ak=ak;info[ak]={c:'al',n:ref.n};seg.als.set(normS(ref.alias),ref)}
         if(parts.length&&parts[parts.length-1]&&!ref.tmp)seg.impl.set(normS(parts[parts.length-1]),ref);
@@ -104,7 +108,7 @@ function edAnalyze(text){
           const zu=U(sig[z]);if(zu!=='ON'&&!(ref.unres&&!ref.alias)&&sig[z]!=null)lint.push({s:T[k].s,e:T[toks[toks.length-1]].e,k,sev:'w',msg:'JOIN без условия ON'})}
         if(kind==='from'&&cl!=='from')cl='from';
         continue}
-      if(expTab==='exec'){expTab=null;const r=edResolve(parts);
+      if(expTab==='exec'){expTab=null;if(edForeign(parts))continue;const r=edResolve(parts);
         if(r&&r.m){toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'md',m:r.m}:{c:'si'}})}
         else if(!/^(sp_|xp_)/i.test(parts[parts.length-1]||'')&&(S.mods||[]).length)lint.push({s:T[k].s,e:T[toks[toks.length-1]].e,k,sev:'w',msg:'Процедура «'+parts.join('.')+'» не найдена в выгрузке'});
         continue}
@@ -125,6 +129,7 @@ function edSegFinish(seg,T,V,info,lint){
   for(const u of seg.uses){
     const col=u.parts[u.parts.length-1],q=u.parts.slice(0,-1),ck=u.toks[u.toks.length-1];let ref=null,n=null;
     if(q.length===1){ref=look(q[0]);if(ref){n=ref.n;const qk=u.toks[0];info[qk]={c:'al',n:ref.n}}}
+    if(!ref&&edForeign(q))continue;
     if(!ref&&q.length>=2){const r=edResolve(q);if(r&&r.n){n=r.n.i;ref={n};u.toks.slice(0,-1).forEach((t,j)=>{if(t>=0)info[t]=j===q.length-1?{c:'tb',n}:{c:'si',n}})}}
     if(!ref){
       if(q.length===1&&!u.call){const ql=normS(q[0]);if(!/^(inserted|deleted|sys|information_schema|tempdb)$/.test(ql)&&q[0][0]!=='@'&&!edIx().sch.has(ql)&&seg.refs.length)
@@ -141,6 +146,6 @@ function edSegFinish(seg,T,V,info,lint){
     if(!info[k]&&seg.ctes.has(l))info[k]={c:'tb'}}
   for(const r of seg.unres){const p=r.parts;
     if(p.length===1&&(r.kind==='upd'||r.kind==='from'||r.kind==='join')&&seg.als.has(normS(p[0]))&&seg.als.get(normS(p[0]))!==r){info[r.toks[0]]={c:'al',n:seg.als.get(normS(p[0])).n};r.isAlias=true;continue}
-    if(r.kind==='intoNew'||(p.length===1&&/^(inserted|deleted)$/i.test(p[0]))||/^(sys|information_schema)$/i.test(p[p.length-2]||'')||!(S.nodes||[]).length||p[p.length-1]==='')continue;
+    if(edForeign(p)||r.kind==='intoNew'||(p.length===1&&/^(inserted|deleted)$/i.test(p[0]))||/^(sys|information_schema)$/i.test(p[p.length-2]||'')||!(S.nodes||[]).length||p[p.length-1]==='')continue;
     const k0=r.toks[0],k1=r.toks[r.toks.length-1];lint.push({s:T[k0].s,e:T[k1].e,k:k1,sev:'w',msg:'Таблица «'+p.join('.')+'» не найдена в выгрузке'})}}
 

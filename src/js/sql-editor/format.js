@@ -6,7 +6,7 @@ function edFormat(src,upper){
     x.kw=x.t==='id'&&ED_KW.has(x.u)&&!(pv&&pv.v==='.')&&!(nx&&nx.v==='.');
     x.out=upper&&x.t==='id'&&!(pv&&pv.v==='.')&&((x.kw&&ED_KWU.has(x.u))||((x.u==='NEXT'||x.u==='FIRST')&&pv&&pv.u==='FETCH')||(x.u==='ROW'&&nx&&nx.t==='id'&&nx.v.toUpperCase()==='ONLY')||(nx&&nx.v==='('&&(ED_FNS[x.u]||ED_KWFN.has(x.u))))?x.u:x.v;
     x.un=(x.v==='-'||x.v==='+')&&(!pv||(pv.t==='op'&&pv.v!==')')||(pv.kw&&!['NULL'].includes(pv.u)))}
-  const IND=ED_IND;let out='',lineInd=0,prev=null,blank=false,needNl=-1,betw=false;
+  const IND=ED_IND;let out='',lineInd=0,prev=null,blank=false,needNl=-1,betw=false,fetch=false;
   const st=[{type:'top',base:0,cl:'',cs:0,blk:0}];let cur=st[0];
   const atLS=()=>{const i=out.lastIndexOf('\n');return out.length===0||/^[ \t]*$/.test(out.slice(i+1))};
   const nl=lv=>{lv=Math.max(0,lv);if(atLS()){const i=out.lastIndexOf('\n');out=out.slice(0,i+1);if(blank&&out.length&&!out.endsWith('\n\n'))out+='\n'}else{out=out.replace(/[ \t]+$/,'');out+=blank?'\n\n':'\n'}
@@ -22,7 +22,7 @@ function edFormat(src,upper){
     if(x.t==='cm'){const line=x.v.startsWith('--');if(x.nl>0||!out)nl(needNl>=0?needNl:lineInd);else if(!atLS())out+=' ';out+=line?x.v.replace(/\s+$/,''):x.v;prev={v:'cm',t:'cm'};
       if(line||(nx&&nx.nl>0))needNl=needNl>=0?needNl:lineInd;continue}
     if(x.t==='id'||x.t==='qid'){let j=i-1;while(j>0&&toks[j].v==='.'&&(toks[j-1].t==='id'||toks[j-1].t==='qid'))j-=2;const bk=toks[j]===x?toks[i-1]:toks[j];x.tbl=!!(bk&&bk.kw&&tabKw.has(bk.u))}
-    if(needNl>=0){const lv=needNl;needNl=-1;nl(lv)}
+    if(needNl>=0){const lv=needNl;needNl=-1;if(x.v!==';'||!prev||prev.t==='cm')nl(lv)}/* END CATCH; — точку с запятой не отрываем */
     if(x.t==='op'){
       if(x.v===';'){put(x);cur.cl='';betw=false;needNl=cur.base;continue}
       if(x.v==='('){const sub=nx&&nx.t==='id'&&['SELECT','WITH'].includes(nx.u);put(x);
@@ -38,7 +38,7 @@ function edFormat(src,upper){
       case 'BEGIN':if(nx&&nx.kw&&['TRAN','TRANSACTION','DISTRIBUTED','DIALOG','CONVERSATION'].includes(nx.u)){nl(cur.base);put(x)}
         else{nl(cur.base);put(x);if(nx&&nx.kw&&(nx.u==='TRY'||nx.u==='CATCH')){put(nx);i++}cur.base++;cur.blk++;needNl=cur.base}break;
       case 'SELECT':if(!paren&&!(prev&&prev.v==='('))nl(cur.base);put(x);cur.cl='select';break;
-      case 'FROM':if(!paren&&pu!=='DELETE')nl(cur.base);put(x);cur.cl='from';break;
+      case 'FROM':if(fetch){fetch=false;put(x);cur.cl='';break}if(!paren&&pu!=='DELETE')nl(cur.base);put(x);cur.cl='from';break;
       case 'WHERE':case 'HAVING':if(!paren)nl(cur.base);put(x);cur.cl='where';break;
       case 'GROUP':case 'ORDER':if(!paren&&nx&&nx.u==='BY'&&!(prev&&prev.v==='('))nl(cur.base);put(x);if(nx&&nx.u==='BY'){put(nx);i++}cur.cl='list';break;
       case 'UNION':case 'EXCEPT':case 'INTERSECT':nl(cur.base);put(x);if(nx&&nx.u==='ALL'){put(nx);i++}needNl=cur.base;cur.cl='';break;
@@ -62,7 +62,7 @@ function edFormat(src,upper){
         if(paren||(prev&&prev.v===',')||['ON','FOR','AFTER','OF','INSTEAD','THEN'].includes(pu)||(nx&&nx.v==='(')){put(x);if(pu==='THEN')cur.cl='dml';break}nl(cur.base);put(x);cur.cl='dml';break;
       case 'DECLARE':case 'EXEC':case 'EXECUTE':case 'IF':case 'WHILE':case 'RETURN':case 'PRINT':case 'TRUNCATE':case 'DROP':case 'CREATE':case 'ALTER':case 'USE':case 'RAISERROR':case 'THROW':case 'OPEN':case 'CLOSE':case 'DEALLOCATE':
         if(paren||(prev&&(prev.v===','||prev.v==='='))||(u==='EXECUTE'&&pu==='WITH')||(u==='EXEC'&&pu==='INSERT')){put(x);break}nl(cur.base);put(x);cur.cl='';break;
-      case 'FETCH':if(!paren&&!['ROWS','ROW'].includes(pu)&&!(prev&&prev.t==='num'))nl(cur.base);put(x);break;
+      case 'FETCH':if(!paren&&!['ROWS','ROW'].includes(pu)&&!(prev&&prev.t==='num')){nl(cur.base);fetch=toks.slice(i+1,i+5).some(t=>t.u==='FROM')}put(x);break;
       default:put(x)}}
   return out.replace(/[ \t]+$/,'')}
 function edSameToks(a,b){const A=edLex(a).filter(t=>t.t!=='ws').map(t=>a.slice(t.s,t.e)),B=edLex(b).filter(t=>t.t!=='ws').map(t=>b.slice(t.s,t.e));if(A.length!==B.length)return false;

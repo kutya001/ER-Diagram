@@ -15,17 +15,33 @@ function resetIdxState(){
 }
 /* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
 function fixDump(obj){
-  const meta=obj.meta=obj.meta||{};if(meta.format>=2)return;meta.format=2;
+  const meta=obj.meta;if(meta.format>=2)return;meta.format=2;
   const L=obj.tables.flatMap(t=>t.cols||[]).filter(c=>c.len>0&&/^n(var)?char$/i.test(c.y||''));
   if(!L.some(c=>c.len%2))for(const c of L)c.len/=2}
-function loadData(obj){
-  if(typeof obj==='string'){let t=obj.replace(/^\uFEFF/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('В файле не найден JSON');t=t.slice(a,b+1);
-    try{obj=JSON.parse(t)}catch(e){obj=JSON.parse(t.replace(/[\r\n]+/g,''))}}
-  if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
-  const tables=obj.tables||[];
-  if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
+/* почему JSON не читается: чаще всего SSMS обрезал строки */
+function jsonWhy(t,e){
+  let d=0,str=false;for(let i=0;i<t.length;i++){const c=t[i];if(str){if(c==='\\')i++;else if(c==='"')str=false}else if(c==='"')str=true;else if(c==='{'||c==='[')d++;else if(c==='}'||c===']')d--}
+  if(d>0||str)return 'файл обрезан, JSON обрывается на середине. Скорее всего, SSMS ограничил длину строк: выведите результат в файл (Ctrl+Shift+F) и увеличьте в параметрах SSMS число символов в столбце для вывода в текст';
+  /* Chrome сообщает либо номер символа, либо отрывок */
+  const m=/position (\d+)/.exec(e.message),q=/, \.{0,3}"([\s\S]*?)"(?:\.{3})? is not valid JSON/.exec(e.message),near=m?t.slice(Math.max(0,+m[1]-20),+m[1]+20):q?q[1]:'';
+  return 'файл повреждён'+(near?' около «'+near.replace(/\s+/g,' ').trim()+'»':'')}
+function parseDump(t){
+  t=t.replace(/^\uFEFF/,'');const a=t.indexOf('{');if(a<0)throw new Error('в файле не найден JSON');
+  const b=t.lastIndexOf('}'),cut=t.slice(a,b+1);try{return JSON.parse(cut)}catch(e){}
+  try{return JSON.parse(cut.replace(/[\r\n]+/g,''))}catch(e){throw new Error(jsonWhy(t.slice(a).replace(/[\r\n]+/g,''),e))}}
+/* приводим файл к ожидаемому виду до того, как тронем открытую базу: битые записи пропускаем */
+function cleanDump(obj){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('ожидался объект с полем "tables"');
+  const arr=x=>Array.isArray(x)?x:[],has=(o,...k)=>!!o&&typeof o==='object'&&k.every(f=>o[f]!=null&&o[f]!==''),seen=new Set();let bad=0;
+  const keep=(a,f)=>arr(a).filter(x=>{const ok=f(x);if(!ok)bad++;return ok});
+  const tables=keep(obj.tables,t=>{if(!has(t,'s','t'))return false;t.s=String(t.s);t.t=String(t.t);const k=t.s+'.'+t.t;if(seen.has(k))return false;seen.add(k);
+    t.cols=arr(t.cols).filter(c=>has(c,'n'));for(const c of t.cols){c.n=String(c.n);c.y=String(c.y||'')}return true});
+  if(!tables.length)throw new Error('в JSON нет таблиц (поле "tables")');
+  return {bad,obj:Object.assign({},obj,{meta:has(obj.meta)?obj.meta:{},tables,fks:keep(obj.fks,f=>has(f,'cs','ct','cc','ps','pt','pc')),idx:keep(obj.idx,x=>has(x,'s','t')),schemas:arr(obj.schemas),deps:arr(obj.deps).filter(x=>has(x,'s','t')),mods:arr(obj.mods).filter(x=>has(x,'n'))})}}
+function loadData(src){
+  const {obj,bad}=cleanDump(typeof src==='string'?parseDump(src):src),tables=obj.tables;
   fixDump(obj);flushAll();/* правки прошлой базы дописываем под её ключом */
-  S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
+  S.db={meta:obj.meta||{},tables,fks:obj.fks,idx:obj.idx,schemas:obj.schemas,deps:obj.deps,mods:obj.mods};
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
@@ -42,6 +58,7 @@ function loadData(obj){
   S.alpha=1;
   setTimeout(fitView,900);
   toast(`Загружено: ${fmtN(S.nodes.length)} таблиц, ${fmtN(S.edges.length)} связей`,'ok');
+  if(bad)toast('Пропущено повреждённых или повторных записей: '+fmtN(bad),'err');
   setTimeout(applySaved,0);
   if(edIsOpen()){SE.ix=null;SE.obj=null;SE.exp.clear();edObjBuild();edRender();edRightRender()}
 }

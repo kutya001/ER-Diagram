@@ -1,10 +1,17 @@
 /* ---- экспорт ERD ---- */
-const mid=n=>(n.s+'_'+n.t).replace(/[^A-Za-z0-9_]/g,'_');
-function toMermaid(){let o='erDiagram\n';const L=S.eList.map(i=>S.nodes[i]);
-  for(const n of L){o+=`  ${mid(n)} {\n`;for(const c of n.cols)o+=`    ${c.y.replace(/[^A-Za-z0-9_]/g,'')} ${c.n.replace(/[^A-Za-z0-9_]/g,'_')}${c.pk?' PK':c.fk?' FK':''}\n`;o+='  }\n'}
-  const seen=new Set();for(const e of S.eEdges){const k=e.c+'>'+e.p+'>'+e.fk.cc;if(seen.has(k))continue;seen.add(k);o+=`  ${mid(S.nodes[e.p])} ||--o{ ${mid(S.nodes[e.c])} : "${e.fk.cc}${e.fk.virt?' (?)':''}"\n`}return o}
-function toDbml(){let o='';for(const i of S.eList){const n=S.nodes[i];o+=`Table "${n.s}"."${n.t}" {\n`;for(const c of n.cols){const a=[];if(c.pk)a.push('pk');if(!c.nul)a.push('not null');if(c.idn)a.push('increment');const nn=S.notes.cols[n.key+'|'+c.n]||c.d;if(nn)a.push(`note: '${String(nn).replace(/'/g,"\\'")}'`);o+=`  "${c.n}" ${eFmt(c).replace(/\s/g,'')}${a.length?' ['+a.join(', ')+']':''}\n`}o+='}\n\n'}
-  const seen=new Set();for(const e of S.eEdges){const C=S.nodes[e.c],P=S.nodes[e.p],k=e.c+e.fk.cc+e.p+e.fk.pc;if(seen.has(k))continue;seen.add(k);o+=`Ref: "${C.s}"."${C.t}"."${e.fk.cc}" > "${P.s}"."${P.t}"."${e.fk.pc}"\n`}return o}
+/* Mermaid надёжно понимает только латиницу: имена транслитерируем и делаем уникальными, исходное имя — в кавычках */
+const TRL={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ө:'o',ү:'u',ң:'n',і:'i',ї:'yi',є:'ye',ґ:'g'};
+const translit=s=>[...String(s)].map(c=>{const l=c.toLowerCase(),r=TRL[l];return r==null?c:c===l?r:r.charAt(0).toUpperCase()+r.slice(1)}).join('');
+const mId=(s,used)=>{let b=translit(s).replace(/[^A-Za-z0-9_]/g,'_');if(!/^[A-Za-z]/.test(b))b='x'+b;let r=b,k=2;while(used.has(r.toLowerCase()))r=b+'_'+k++;used.add(r.toLowerCase());return r};
+const mTx=s=>String(s).replace(/"/g,"'").replace(/\s+/g,' ').trim();
+function toMermaid(){let o='erDiagram\n';const L=S.eList.map(i=>S.nodes[i]),used=new Set(),ids=new Map(L.map(n=>[n.i,mId(n.s+'_'+n.t,used)])),mid=n=>ids.get(n.i);
+  for(const n of L){const cu=new Set(),plain=mid(n)===n.s+'_'+n.t;o+=`  ${mid(n)}${plain?'':`["${mTx(n.key)}"]`} {\n`;
+    for(const c of n.cols){const id=mId(c.n,cu),d=[id===c.n?'':c.n,S.notes.cols[n.key+'|'+c.n]||c.d||''].filter(Boolean).join(' — ');o+=`    ${mId(c.y||'unknown',new Set())} ${id}${c.pk?' PK':c.fk?' FK':''}${d?` "${mTx(d)}"`:''}\n`}o+='  }\n'}
+  const seen=new Set();for(const e of S.eEdges){const k=e.c+'>'+e.p+'>'+e.fk.cc;if(seen.has(k))continue;seen.add(k);o+=`  ${mid(S.nodes[e.p])} ||--o{ ${mid(S.nodes[e.c])} : "${mTx(e.fk.cc)}${e.fk.virt?' (?)':''}"\n`}return o}
+/* строка DBML в одинарных кавычках: без переносов, спецсимволы экранированы */
+const dbTx=s=>String(s).replace(/\s+/g,' ').trim().replace(/\\/g,'\\\\').replace(/'/g,"\\'"),dbId=s=>'"'+String(s).replace(/"/g,"'")+'"';
+function toDbml(){let o='';for(const i of S.eList){const n=S.nodes[i];o+=`Table ${dbId(n.s)}.${dbId(n.t)} {\n`;for(const c of n.cols){const a=[];if(c.pk)a.push('pk');if(!c.nul)a.push('not null');if(c.idn)a.push('increment');const nn=S.notes.cols[n.key+'|'+c.n]||c.d;if(nn)a.push(`note: '${dbTx(nn)}'`);o+=`  ${dbId(c.n)} ${eFmt(c).replace(/\s/g,'')||'unknown'}${a.length?' ['+a.join(', ')+']':''}\n`}const td=descOf(n);if(td)o+=`\n  Note: '${dbTx(td)}'\n`;o+='}\n\n'}
+  const seen=new Set();for(const e of S.eEdges){const C=S.nodes[e.c],P=S.nodes[e.p],k=e.c+e.fk.cc+e.p+e.fk.pc;if(seen.has(k))continue;seen.add(k);o+=`Ref: ${dbId(C.s)}.${dbId(C.t)}.${dbId(e.fk.cc)} > ${dbId(P.s)}.${dbId(P.t)}.${dbId(e.fk.pc)}\n`}return o}
 function mkSvg(){const o=[],st={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,font:'10px sans-serif',textAlign:'left',textBaseline:'alphabetic',globalAlpha:1,lineJoin:'miter'};let path='',dash='';
   const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'),f1=v=>(+v).toFixed(1);
   const fnt=()=>{const m=/(\d+(?:\.\d+)?)px/.exec(st.font),w=/\b(700|bold)\b/.test(st.font)?700:/\b500\b/.test(st.font)?500:400;return `font-size="${m?m[1]:10}" font-weight="${w}"${/italic/.test(st.font)?' font-style="italic"':''} font-family="JetBrains Mono,IBM Plex Sans,monospace"`};

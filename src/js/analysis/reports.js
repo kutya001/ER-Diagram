@@ -9,8 +9,8 @@ function sccs(){const N=S.nodes.length,idx=new Int32Array(N).fill(-1),low=new In
 const dupBase=t=>t.toLowerCase().replace(/[_\-]?(old|bak|backup|copy|tmp|temp|new|arch|archive|test|v\d+|\d{4,8}|\d{1,2})$/,'').replace(/[_\-]+$/,'');
 const REPS=[
  ['Без первичного ключа',()=>S.nodes.filter(n=>n.type!=='V'&&!n.cols.some(c=>c.pk)).map(n=>n.i)],
- ['Сироты (нет связей)',()=>S.nodes.filter(n=>S.deg[n.i]===0).map(n=>n.i)],
- ['Пустые таблицы',()=>S.nodes.filter(n=>n.type!=='V'&&n.rows===0).map(n=>n.i)],
+ ['Сироты (нет связей)',()=>S.nodes.filter(n=>n.type!=='V'&&S.deg[n.i]===0).map(n=>n.i)],
+ ['Пустые таблицы',()=>!S.db.tables.some(t=>t.rows!=null)?null:S.nodes.filter(n=>n.type!=='V'&&n.rows===0).map(n=>n.i)],
  ['Хабы (топ-40)',()=>[...S.nodes.keys()].filter(i=>S.deg[i]>0).sort((a,b)=>S.deg[b]-S.deg[a]).slice(0,40)],
  ['Давно не использовались',()=>{if(!S.db.tables.some(t=>t.lu))return null;const lim=Date.now()-180*864e5;return S.nodes.filter(n=>n.type!=='V'&&(!n.lu||new Date(n.lu)<lim)).map(n=>n.i)}],
  ['Не используются в процедурах/функциях',()=>S.mods.length||(S.db.deps&&S.db.deps.length)?S.nodes.filter(n=>n.type!=='V'&&!S.depBy.has(n.key)&&!S.tabTrg.has(n.i)).map(n=>n.i):null],
@@ -24,7 +24,7 @@ const REPS=[
 $('#repBtns').innerHTML=REPS.map((r,i)=>`<span class="pchip" data-r="${i}">${r[0]}</span>`).join('');
 function showRep(title,res){
   const H=$('#repHead'),L=$('#repList');
-  if(res==null){H.innerHTML='';L.innerHTML='<div class="m2" style="padding:6px 12px">Нет данных: пересоберите SQL с нужной опцией (usage / deps).</div>';return}
+  if(res==null){H.innerHTML='';L.innerHTML='<div class="m2" style="padding:6px 12px">В выгрузке нет этих данных. Пересоберите SQL-скрипт с нужной опцией: «Число строк», «Последнее обращение» или «Процедуры».</div>';return}
   const grp=res.length&&typeof res[0]==='object';
   const ids=grp?[...new Set(res.flatMap(g=>g.ids))]:res;
   H.innerHTML=`<b>${esc2(title)}</b> · ${res.length}${ids.length?'<button class="miniBtn" data-x="list">в список</button><button class="miniBtn" data-x="graph">на графе</button>':''}`;

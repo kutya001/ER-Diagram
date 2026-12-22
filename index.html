@@ -1569,17 +1569,33 @@ function resetIdxState(){
 }
 /* выгрузки формата 1 хранили длину nchar и nvarchar в байтах (два на символ). Нечётная длина значит, что в файле уже символы */
 function fixDump(obj){
-  const meta=obj.meta=obj.meta||{};if(meta.format>=2)return;meta.format=2;
+  const meta=obj.meta;if(meta.format>=2)return;meta.format=2;
   const L=obj.tables.flatMap(t=>t.cols||[]).filter(c=>c.len>0&&/^n(var)?char$/i.test(c.y||''));
   if(!L.some(c=>c.len%2))for(const c of L)c.len/=2}
-function loadData(obj){
-  if(typeof obj==='string'){let t=obj.replace(/^\uFEFF/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('В файле не найден JSON');t=t.slice(a,b+1);
-    try{obj=JSON.parse(t)}catch(e){obj=JSON.parse(t.replace(/[\r\n]+/g,''))}}
-  if(Array.isArray(obj))throw new Error('Ожидался объект, а не массив');
-  const tables=obj.tables||[];
-  if(!tables.length)throw new Error('В JSON нет таблиц (поле "tables")');
+/* почему JSON не читается: чаще всего SSMS обрезал строки */
+function jsonWhy(t,e){
+  let d=0,str=false;for(let i=0;i<t.length;i++){const c=t[i];if(str){if(c==='\\')i++;else if(c==='"')str=false}else if(c==='"')str=true;else if(c==='{'||c==='[')d++;else if(c==='}'||c===']')d--}
+  if(d>0||str)return 'файл обрезан, JSON обрывается на середине. Скорее всего, SSMS ограничил длину строк: выведите результат в файл (Ctrl+Shift+F) и увеличьте в параметрах SSMS число символов в столбце для вывода в текст';
+  /* Chrome сообщает либо номер символа, либо отрывок */
+  const m=/position (\d+)/.exec(e.message),q=/, \.{0,3}"([\s\S]*?)"(?:\.{3})? is not valid JSON/.exec(e.message),near=m?t.slice(Math.max(0,+m[1]-20),+m[1]+20):q?q[1]:'';
+  return 'файл повреждён'+(near?' около «'+near.replace(/\s+/g,' ').trim()+'»':'')}
+function parseDump(t){
+  t=t.replace(/^\uFEFF/,'');const a=t.indexOf('{');if(a<0)throw new Error('в файле не найден JSON');
+  const b=t.lastIndexOf('}'),cut=t.slice(a,b+1);try{return JSON.parse(cut)}catch(e){}
+  try{return JSON.parse(cut.replace(/[\r\n]+/g,''))}catch(e){throw new Error(jsonWhy(t.slice(a).replace(/[\r\n]+/g,''),e))}}
+/* приводим файл к ожидаемому виду до того, как тронем открытую базу: битые записи пропускаем */
+function cleanDump(obj){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('ожидался объект с полем "tables"');
+  const arr=x=>Array.isArray(x)?x:[],has=(o,...k)=>!!o&&typeof o==='object'&&k.every(f=>o[f]!=null&&o[f]!==''),seen=new Set();let bad=0;
+  const keep=(a,f)=>arr(a).filter(x=>{const ok=f(x);if(!ok)bad++;return ok});
+  const tables=keep(obj.tables,t=>{if(!has(t,'s','t'))return false;t.s=String(t.s);t.t=String(t.t);const k=t.s+'.'+t.t;if(seen.has(k))return false;seen.add(k);
+    t.cols=arr(t.cols).filter(c=>has(c,'n'));for(const c of t.cols){c.n=String(c.n);c.y=String(c.y||'')}return true});
+  if(!tables.length)throw new Error('в JSON нет таблиц (поле "tables")');
+  return {bad,obj:Object.assign({},obj,{meta:has(obj.meta)?obj.meta:{},tables,fks:keep(obj.fks,f=>has(f,'cs','ct','cc','ps','pt','pc')),idx:keep(obj.idx,x=>has(x,'s','t')),schemas:arr(obj.schemas),deps:arr(obj.deps).filter(x=>has(x,'s','t')),mods:arr(obj.mods).filter(x=>has(x,'n'))})}}
+function loadData(src){
+  const {obj,bad}=cleanDump(typeof src==='string'?parseDump(src):src),tables=obj.tables;
   fixDump(obj);flushAll();/* правки прошлой базы дописываем под её ключом */
-  S.db={meta:obj.meta||{},tables,fks:obj.fks||[],idx:obj.idx||[],schemas:obj.schemas||[],deps:obj.deps||[],mods:obj.mods||[]};
+  S.db={meta:obj.meta||{},tables,fks:obj.fks,idx:obj.idx,schemas:obj.schemas,deps:obj.deps,mods:obj.mods};
   resetIdxState();
   buildGraph();
   S.noteKey='erdq.notes::'+(S.db.meta.server||'?')+'/'+(S.db.meta.db||'?');
@@ -1596,6 +1612,7 @@ function loadData(obj){
   S.alpha=1;
   setTimeout(fitView,900);
   toast(`Загружено: ${fmtN(S.nodes.length)} таблиц, ${fmtN(S.edges.length)} связей`,'ok');
+  if(bad)toast('Пропущено повреждённых или повторных записей: '+fmtN(bad),'err');
   setTimeout(applySaved,0);
   if(edIsOpen()){SE.ix=null;SE.obj=null;SE.exp.clear();edObjBuild();edRender();edRightRender()}
 }
@@ -2842,8 +2859,8 @@ function sccs(){const N=S.nodes.length,idx=new Int32Array(N).fill(-1),low=new In
 const dupBase=t=>t.toLowerCase().replace(/[_\-]?(old|bak|backup|copy|tmp|temp|new|arch|archive|test|v\d+|\d{4,8}|\d{1,2})$/,'').replace(/[_\-]+$/,'');
 const REPS=[
  ['Без первичного ключа',()=>S.nodes.filter(n=>n.type!=='V'&&!n.cols.some(c=>c.pk)).map(n=>n.i)],
- ['Сироты (нет связей)',()=>S.nodes.filter(n=>S.deg[n.i]===0).map(n=>n.i)],
- ['Пустые таблицы',()=>S.nodes.filter(n=>n.type!=='V'&&n.rows===0).map(n=>n.i)],
+ ['Сироты (нет связей)',()=>S.nodes.filter(n=>n.type!=='V'&&S.deg[n.i]===0).map(n=>n.i)],
+ ['Пустые таблицы',()=>!S.db.tables.some(t=>t.rows!=null)?null:S.nodes.filter(n=>n.type!=='V'&&n.rows===0).map(n=>n.i)],
  ['Хабы (топ-40)',()=>[...S.nodes.keys()].filter(i=>S.deg[i]>0).sort((a,b)=>S.deg[b]-S.deg[a]).slice(0,40)],
  ['Давно не использовались',()=>{if(!S.db.tables.some(t=>t.lu))return null;const lim=Date.now()-180*864e5;return S.nodes.filter(n=>n.type!=='V'&&(!n.lu||new Date(n.lu)<lim)).map(n=>n.i)}],
  ['Не используются в процедурах/функциях',()=>S.mods.length||(S.db.deps&&S.db.deps.length)?S.nodes.filter(n=>n.type!=='V'&&!S.depBy.has(n.key)&&!S.tabTrg.has(n.i)).map(n=>n.i):null],
@@ -2857,7 +2874,7 @@ const REPS=[
 $('#repBtns').innerHTML=REPS.map((r,i)=>`<span class="pchip" data-r="${i}">${r[0]}</span>`).join('');
 function showRep(title,res){
   const H=$('#repHead'),L=$('#repList');
-  if(res==null){H.innerHTML='';L.innerHTML='<div class="m2" style="padding:6px 12px">Нет данных: пересоберите SQL с нужной опцией (usage / deps).</div>';return}
+  if(res==null){H.innerHTML='';L.innerHTML='<div class="m2" style="padding:6px 12px">В выгрузке нет этих данных. Пересоберите SQL-скрипт с нужной опцией: «Число строк», «Последнее обращение» или «Процедуры».</div>';return}
   const grp=res.length&&typeof res[0]==='object';
   const ids=grp?[...new Set(res.flatMap(g=>g.ids))]:res;
   H.innerHTML=`<b>${esc2(title)}</b> · ${res.length}${ids.length?'<button class="miniBtn" data-x="list">в список</button><button class="miniBtn" data-x="graph">на графе</button>':''}`;
@@ -2924,12 +2941,19 @@ function exportSqlDoc(){
   if(!cnt)return toast('Нет новых описаний для выгрузки');download('ms_description_from_erd.sql',o,'text/plain');toast('Описаний в скрипте: '+cnt,'ok')}
 $('#docMd').onclick=exportMd;$('#docSql').onclick=exportSqlDoc;
 /* ---- экспорт ERD ---- */
-const mid=n=>(n.s+'_'+n.t).replace(/[^A-Za-z0-9_]/g,'_');
-function toMermaid(){let o='erDiagram\n';const L=S.eList.map(i=>S.nodes[i]);
-  for(const n of L){o+=`  ${mid(n)} {\n`;for(const c of n.cols)o+=`    ${c.y.replace(/[^A-Za-z0-9_]/g,'')} ${c.n.replace(/[^A-Za-z0-9_]/g,'_')}${c.pk?' PK':c.fk?' FK':''}\n`;o+='  }\n'}
-  const seen=new Set();for(const e of S.eEdges){const k=e.c+'>'+e.p+'>'+e.fk.cc;if(seen.has(k))continue;seen.add(k);o+=`  ${mid(S.nodes[e.p])} ||--o{ ${mid(S.nodes[e.c])} : "${e.fk.cc}${e.fk.virt?' (?)':''}"\n`}return o}
-function toDbml(){let o='';for(const i of S.eList){const n=S.nodes[i];o+=`Table "${n.s}"."${n.t}" {\n`;for(const c of n.cols){const a=[];if(c.pk)a.push('pk');if(!c.nul)a.push('not null');if(c.idn)a.push('increment');const nn=S.notes.cols[n.key+'|'+c.n]||c.d;if(nn)a.push(`note: '${String(nn).replace(/'/g,"\\'")}'`);o+=`  "${c.n}" ${eFmt(c).replace(/\s/g,'')}${a.length?' ['+a.join(', ')+']':''}\n`}o+='}\n\n'}
-  const seen=new Set();for(const e of S.eEdges){const C=S.nodes[e.c],P=S.nodes[e.p],k=e.c+e.fk.cc+e.p+e.fk.pc;if(seen.has(k))continue;seen.add(k);o+=`Ref: "${C.s}"."${C.t}"."${e.fk.cc}" > "${P.s}"."${P.t}"."${e.fk.pc}"\n`}return o}
+/* Mermaid надёжно понимает только латиницу: имена транслитерируем и делаем уникальными, исходное имя — в кавычках */
+const TRL={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ө:'o',ү:'u',ң:'n',і:'i',ї:'yi',є:'ye',ґ:'g'};
+const translit=s=>[...String(s)].map(c=>{const l=c.toLowerCase(),r=TRL[l];return r==null?c:c===l?r:r.charAt(0).toUpperCase()+r.slice(1)}).join('');
+const mId=(s,used)=>{let b=translit(s).replace(/[^A-Za-z0-9_]/g,'_');if(!/^[A-Za-z]/.test(b))b='x'+b;let r=b,k=2;while(used.has(r.toLowerCase()))r=b+'_'+k++;used.add(r.toLowerCase());return r};
+const mTx=s=>String(s).replace(/"/g,"'").replace(/\s+/g,' ').trim();
+function toMermaid(){let o='erDiagram\n';const L=S.eList.map(i=>S.nodes[i]),used=new Set(),ids=new Map(L.map(n=>[n.i,mId(n.s+'_'+n.t,used)])),mid=n=>ids.get(n.i);
+  for(const n of L){const cu=new Set(),plain=mid(n)===n.s+'_'+n.t;o+=`  ${mid(n)}${plain?'':`["${mTx(n.key)}"]`} {\n`;
+    for(const c of n.cols){const id=mId(c.n,cu),d=[id===c.n?'':c.n,S.notes.cols[n.key+'|'+c.n]||c.d||''].filter(Boolean).join(' — ');o+=`    ${mId(c.y||'unknown',new Set())} ${id}${c.pk?' PK':c.fk?' FK':''}${d?` "${mTx(d)}"`:''}\n`}o+='  }\n'}
+  const seen=new Set();for(const e of S.eEdges){const k=e.c+'>'+e.p+'>'+e.fk.cc;if(seen.has(k))continue;seen.add(k);o+=`  ${mid(S.nodes[e.p])} ||--o{ ${mid(S.nodes[e.c])} : "${mTx(e.fk.cc)}${e.fk.virt?' (?)':''}"\n`}return o}
+/* строка DBML в одинарных кавычках: без переносов, спецсимволы экранированы */
+const dbTx=s=>String(s).replace(/\s+/g,' ').trim().replace(/\\/g,'\\\\').replace(/'/g,"\\'"),dbId=s=>'"'+String(s).replace(/"/g,"'")+'"';
+function toDbml(){let o='';for(const i of S.eList){const n=S.nodes[i];o+=`Table ${dbId(n.s)}.${dbId(n.t)} {\n`;for(const c of n.cols){const a=[];if(c.pk)a.push('pk');if(!c.nul)a.push('not null');if(c.idn)a.push('increment');const nn=S.notes.cols[n.key+'|'+c.n]||c.d;if(nn)a.push(`note: '${dbTx(nn)}'`);o+=`  ${dbId(c.n)} ${eFmt(c).replace(/\s/g,'')||'unknown'}${a.length?' ['+a.join(', ')+']':''}\n`}const td=descOf(n);if(td)o+=`\n  Note: '${dbTx(td)}'\n`;o+='}\n\n'}
+  const seen=new Set();for(const e of S.eEdges){const C=S.nodes[e.c],P=S.nodes[e.p],k=e.c+e.fk.cc+e.p+e.fk.pc;if(seen.has(k))continue;seen.add(k);o+=`Ref: ${dbId(C.s)}.${dbId(C.t)}.${dbId(e.fk.cc)} > ${dbId(P.s)}.${dbId(P.t)}.${dbId(e.fk.pc)}\n`}return o}
 function mkSvg(){const o=[],st={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,font:'10px sans-serif',textAlign:'left',textBaseline:'alphabetic',globalAlpha:1,lineJoin:'miter'};let path='',dash='';
   const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'),f1=v=>(+v).toFixed(1);
   const fnt=()=>{const m=/(\d+(?:\.\d+)?)px/.exec(st.font),w=/\b(700|bold)\b/.test(st.font)?700:/\b500\b/.test(st.font)?500:400;return `font-size="${m?m[1]:10}" font-weight="${w}"${/italic/.test(st.font)?' font-style="italic"':''} font-family="JetBrains Mono,IBM Plex Sans,monospace"`};
@@ -5215,7 +5239,9 @@ const edUnq=v=>v[0]==='['?v.slice(1,v.endsWith(']')?-1:undefined).replace(/]]/g,
 
 /* ---------- разбор: таблицы, псевдонимы, колонки, проверки ---------- */
 const ED_TABKW={FROM:'from',JOIN:'join',APPLY:'apply',INTO:'into',UPDATE:'upd',USING:'from',MERGE:'into',EXEC:'exec',EXECUTE:'exec'};
-const ED_CLKW={WHERE:'where',HAVING:'having',SELECT:'select',SET:'set',ON:'on',GROUP:'group',ORDER:'order',VALUES:'values',UNION:'',EXCEPT:'',INTERSECT:'',OUTPUT:'',WHEN:'',OPTION:''};
+const ED_CLKW={WHERE:'where',HAVING:'having',SELECT:'select',SET:'set',ON:'on',GROUP:'group',ORDER:'order',VALUES:'values',UNION:'',EXCEPT:'',INTERSECT:'',OUTPUT:'',WHEN:'',OPTION:'',FOR:''};
+/* имя с другой базой (Другая.dbo.T): проверить его по нашей выгрузке нельзя */
+const edForeign=p=>p.length>=3&&!!p[p.length-3]&&!!S.db&&normS(p[p.length-3])!==normS(S.db.meta.db||'');
 const ED_STRUCT=new Set('SELECT FROM WHERE JOIN ON AS INNER LEFT RIGHT FULL CROSS OUTER APPLY GROUP ORDER BY HAVING UNION SET VALUES WITH INTO UPDATE DELETE INSERT AND OR NOT EXEC EXECUTE TOP DISTINCT CASE WHEN THEN ELSE END GO USING MERGE OUTPUT OPTION'.split(' '));
 const ED_JPRE=new Set(['AS','OUTER','INNER','LEFT','RIGHT','FULL','CROSS','LOOP','HASH','MERGE','REMOTE']);
 const ED_STOP=new Set(['SELECT','INSERT','UPDATE','DELETE','MERGE','EXEC','EXECUTE','DECLARE','IF','WHILE','BEGIN','END','PRINT','RETURN','TRUNCATE','DROP','CREATE','ALTER','WITH']);
@@ -5255,9 +5281,11 @@ function edAnalyze(text){
       if(u==='GO'){endSeg(k);newSeg(k+1);depth=0;stk.length=0;expTab=null;cl='';continue}
       if(ED_STOP.has(u)&&depth===0&&seg.dml&&!(u==='WITH'&&sig[p+1]!=null&&V(sig[p+1])==='('))closeDml();
       if((u==='UPDATE'||u==='DELETE')&&depth===0){const pu=U(sig[p-1]),nv=sig[p+1]!=null?V(sig[p+1]):'';
-        if(!['ON','FOR','AFTER','OF','INSTEAD'].includes(pu)&&nv!==','&&nv!=='('&&!(p>0&&V(sig[p-1])===','))seg.dml={k,u,where:false}}
+        if(!['ON','FOR','AFTER','OF','INSTEAD','THEN'].includes(pu)&&nv!==','&&nv!=='('&&!(p>0&&V(sig[p-1])===','))seg.dml={k,u,where:false}}
       if((u==='WHERE'||u==='JOIN'||u==='APPLY'||(u==='CURRENT'&&U(sig[p-1])==='OF'))&&depth===0&&seg.dml)seg.dml.where=true;
       if(u==='CROSS')crossJ=true;
+      if((u==='PIVOT'||u==='UNPIVOT')&&sig[p+1]!=null&&V(sig[p+1])==='('){const q=matchParen(p+1),ap=q>0?aliasAt(q+1):-1;
+        if(ap>0){const ak=sig[ap],ref={derived:true,alias:edUnq(V(ak)),k0:k,ak};done[ak]=1;info[ak]={c:'al'};seg.refs.push(ref);seg.als.set(normS(ref.alias),ref)}expTab=null;continue}
       if(ED_TABKW[u]){
         if(u==='UPDATE'&&(sig[p+1]!=null&&V(sig[p+1])==='('))continue;      // IF UPDATE(col) в триггерах
         if(u==='FROM'&&[1,2,3].some(d=>U(sig[p-d])==='FETCH')){expTab=null;continue}
@@ -5284,11 +5312,11 @@ function edAnalyze(text){
         if(tk.t==='tmp'){ref.tmp=true;info[k]={c:'st'}}
         else if(call&&fu&&(ED_FNS[fu]||ED_KWFN.has(fu)||/^OPEN/.test(fu))){ref.fn=true;info[k]={c:'sf'}}
         else if(one&&seg.ctes.has(one)){ref.cte=true;info[k]={c:'tb'}}
-        else{const r=edResolve(parts);
+        else{const r=edForeign(parts)?null:edResolve(parts);
           if(r&&r.n){ref.n=r.n.i;toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'tb',n:r.n.i}:{c:'si',n:r.n.i}})}
           else if(r&&r.m){ref.m=r.m;toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'md',m:r.m}:{c:'si'}})}
           else{ref.unres=true;seg.unres.push(ref)}}
-        let ap=q+1;if(call&&(ref.m||ref.unres||ref.fn)){const c2=matchParen(q+1);if(c2>0)ap=c2+1}
+        let ap=q+1;if(call&&(ref.m||ref.unres||ref.fn)){const c2=matchParen(q+1);if(c2>0)ap=c2+1;/* OPENJSON(…) WITH (…) AS x */if(ref.fn&&U(sig[ap])==='WITH'&&sig[ap+1]!=null&&V(sig[ap+1])==='('){const c3=matchParen(ap+1);if(c3>0)ap=c3+1}}
         const a=aliasAt(ap);
         if(a>0){const ak=sig[a];done[ak]=1;ref.alias=edUnq(V(ak));ref.ak=ak;info[ak]={c:'al',n:ref.n};seg.als.set(normS(ref.alias),ref)}
         if(parts.length&&parts[parts.length-1]&&!ref.tmp)seg.impl.set(normS(parts[parts.length-1]),ref);
@@ -5299,7 +5327,7 @@ function edAnalyze(text){
           const zu=U(sig[z]);if(zu!=='ON'&&!(ref.unres&&!ref.alias)&&sig[z]!=null)lint.push({s:T[k].s,e:T[toks[toks.length-1]].e,k,sev:'w',msg:'JOIN без условия ON'})}
         if(kind==='from'&&cl!=='from')cl='from';
         continue}
-      if(expTab==='exec'){expTab=null;const r=edResolve(parts);
+      if(expTab==='exec'){expTab=null;if(edForeign(parts))continue;const r=edResolve(parts);
         if(r&&r.m){toks.forEach((t,j)=>{if(t>=0)info[t]=j===toks.length-1?{c:'md',m:r.m}:{c:'si'}})}
         else if(!/^(sp_|xp_)/i.test(parts[parts.length-1]||'')&&(S.mods||[]).length)lint.push({s:T[k].s,e:T[toks[toks.length-1]].e,k,sev:'w',msg:'Процедура «'+parts.join('.')+'» не найдена в выгрузке'});
         continue}
@@ -5320,6 +5348,7 @@ function edSegFinish(seg,T,V,info,lint){
   for(const u of seg.uses){
     const col=u.parts[u.parts.length-1],q=u.parts.slice(0,-1),ck=u.toks[u.toks.length-1];let ref=null,n=null;
     if(q.length===1){ref=look(q[0]);if(ref){n=ref.n;const qk=u.toks[0];info[qk]={c:'al',n:ref.n}}}
+    if(!ref&&edForeign(q))continue;
     if(!ref&&q.length>=2){const r=edResolve(q);if(r&&r.n){n=r.n.i;ref={n};u.toks.slice(0,-1).forEach((t,j)=>{if(t>=0)info[t]=j===q.length-1?{c:'tb',n}:{c:'si',n}})}}
     if(!ref){
       if(q.length===1&&!u.call){const ql=normS(q[0]);if(!/^(inserted|deleted|sys|information_schema|tempdb)$/.test(ql)&&q[0][0]!=='@'&&!edIx().sch.has(ql)&&seg.refs.length)
@@ -5336,7 +5365,7 @@ function edSegFinish(seg,T,V,info,lint){
     if(!info[k]&&seg.ctes.has(l))info[k]={c:'tb'}}
   for(const r of seg.unres){const p=r.parts;
     if(p.length===1&&(r.kind==='upd'||r.kind==='from'||r.kind==='join')&&seg.als.has(normS(p[0]))&&seg.als.get(normS(p[0]))!==r){info[r.toks[0]]={c:'al',n:seg.als.get(normS(p[0])).n};r.isAlias=true;continue}
-    if(r.kind==='intoNew'||(p.length===1&&/^(inserted|deleted)$/i.test(p[0]))||/^(sys|information_schema)$/i.test(p[p.length-2]||'')||!(S.nodes||[]).length||p[p.length-1]==='')continue;
+    if(edForeign(p)||r.kind==='intoNew'||(p.length===1&&/^(inserted|deleted)$/i.test(p[0]))||/^(sys|information_schema)$/i.test(p[p.length-2]||'')||!(S.nodes||[]).length||p[p.length-1]==='')continue;
     const k0=r.toks[0],k1=r.toks[r.toks.length-1];lint.push({s:T[k0].s,e:T[k1].e,k:k1,sev:'w',msg:'Таблица «'+p.join('.')+'» не найдена в выгрузке'})}}
 
 /* ---------- отрисовка ---------- */
@@ -5795,7 +5824,7 @@ function edFormat(src,upper){
     x.kw=x.t==='id'&&ED_KW.has(x.u)&&!(pv&&pv.v==='.')&&!(nx&&nx.v==='.');
     x.out=upper&&x.t==='id'&&!(pv&&pv.v==='.')&&((x.kw&&ED_KWU.has(x.u))||((x.u==='NEXT'||x.u==='FIRST')&&pv&&pv.u==='FETCH')||(x.u==='ROW'&&nx&&nx.t==='id'&&nx.v.toUpperCase()==='ONLY')||(nx&&nx.v==='('&&(ED_FNS[x.u]||ED_KWFN.has(x.u))))?x.u:x.v;
     x.un=(x.v==='-'||x.v==='+')&&(!pv||(pv.t==='op'&&pv.v!==')')||(pv.kw&&!['NULL'].includes(pv.u)))}
-  const IND=ED_IND;let out='',lineInd=0,prev=null,blank=false,needNl=-1,betw=false;
+  const IND=ED_IND;let out='',lineInd=0,prev=null,blank=false,needNl=-1,betw=false,fetch=false;
   const st=[{type:'top',base:0,cl:'',cs:0,blk:0}];let cur=st[0];
   const atLS=()=>{const i=out.lastIndexOf('\n');return out.length===0||/^[ \t]*$/.test(out.slice(i+1))};
   const nl=lv=>{lv=Math.max(0,lv);if(atLS()){const i=out.lastIndexOf('\n');out=out.slice(0,i+1);if(blank&&out.length&&!out.endsWith('\n\n'))out+='\n'}else{out=out.replace(/[ \t]+$/,'');out+=blank?'\n\n':'\n'}
@@ -5811,7 +5840,7 @@ function edFormat(src,upper){
     if(x.t==='cm'){const line=x.v.startsWith('--');if(x.nl>0||!out)nl(needNl>=0?needNl:lineInd);else if(!atLS())out+=' ';out+=line?x.v.replace(/\s+$/,''):x.v;prev={v:'cm',t:'cm'};
       if(line||(nx&&nx.nl>0))needNl=needNl>=0?needNl:lineInd;continue}
     if(x.t==='id'||x.t==='qid'){let j=i-1;while(j>0&&toks[j].v==='.'&&(toks[j-1].t==='id'||toks[j-1].t==='qid'))j-=2;const bk=toks[j]===x?toks[i-1]:toks[j];x.tbl=!!(bk&&bk.kw&&tabKw.has(bk.u))}
-    if(needNl>=0){const lv=needNl;needNl=-1;nl(lv)}
+    if(needNl>=0){const lv=needNl;needNl=-1;if(x.v!==';'||!prev||prev.t==='cm')nl(lv)}/* END CATCH; — точку с запятой не отрываем */
     if(x.t==='op'){
       if(x.v===';'){put(x);cur.cl='';betw=false;needNl=cur.base;continue}
       if(x.v==='('){const sub=nx&&nx.t==='id'&&['SELECT','WITH'].includes(nx.u);put(x);
@@ -5827,7 +5856,7 @@ function edFormat(src,upper){
       case 'BEGIN':if(nx&&nx.kw&&['TRAN','TRANSACTION','DISTRIBUTED','DIALOG','CONVERSATION'].includes(nx.u)){nl(cur.base);put(x)}
         else{nl(cur.base);put(x);if(nx&&nx.kw&&(nx.u==='TRY'||nx.u==='CATCH')){put(nx);i++}cur.base++;cur.blk++;needNl=cur.base}break;
       case 'SELECT':if(!paren&&!(prev&&prev.v==='('))nl(cur.base);put(x);cur.cl='select';break;
-      case 'FROM':if(!paren&&pu!=='DELETE')nl(cur.base);put(x);cur.cl='from';break;
+      case 'FROM':if(fetch){fetch=false;put(x);cur.cl='';break}if(!paren&&pu!=='DELETE')nl(cur.base);put(x);cur.cl='from';break;
       case 'WHERE':case 'HAVING':if(!paren)nl(cur.base);put(x);cur.cl='where';break;
       case 'GROUP':case 'ORDER':if(!paren&&nx&&nx.u==='BY'&&!(prev&&prev.v==='('))nl(cur.base);put(x);if(nx&&nx.u==='BY'){put(nx);i++}cur.cl='list';break;
       case 'UNION':case 'EXCEPT':case 'INTERSECT':nl(cur.base);put(x);if(nx&&nx.u==='ALL'){put(nx);i++}needNl=cur.base;cur.cl='';break;
@@ -5851,7 +5880,7 @@ function edFormat(src,upper){
         if(paren||(prev&&prev.v===',')||['ON','FOR','AFTER','OF','INSTEAD','THEN'].includes(pu)||(nx&&nx.v==='(')){put(x);if(pu==='THEN')cur.cl='dml';break}nl(cur.base);put(x);cur.cl='dml';break;
       case 'DECLARE':case 'EXEC':case 'EXECUTE':case 'IF':case 'WHILE':case 'RETURN':case 'PRINT':case 'TRUNCATE':case 'DROP':case 'CREATE':case 'ALTER':case 'USE':case 'RAISERROR':case 'THROW':case 'OPEN':case 'CLOSE':case 'DEALLOCATE':
         if(paren||(prev&&(prev.v===','||prev.v==='='))||(u==='EXECUTE'&&pu==='WITH')||(u==='EXEC'&&pu==='INSERT')){put(x);break}nl(cur.base);put(x);cur.cl='';break;
-      case 'FETCH':if(!paren&&!['ROWS','ROW'].includes(pu)&&!(prev&&prev.t==='num'))nl(cur.base);put(x);break;
+      case 'FETCH':if(!paren&&!['ROWS','ROW'].includes(pu)&&!(prev&&prev.t==='num')){nl(cur.base);fetch=toks.slice(i+1,i+5).some(t=>t.u==='FROM')}put(x);break;
       default:put(x)}}
   return out.replace(/[ \t]+$/,'')}
 function edSameToks(a,b){const A=edLex(a).filter(t=>t.t!=='ws').map(t=>a.slice(t.s,t.e)),B=edLex(b).filter(t=>t.t!=='ws').map(t=>b.slice(t.s,t.e));if(A.length!==B.length)return false;
