@@ -745,12 +745,12 @@ mark{background:#ffe9a8;color:inherit;border-radius:2px;padding:0 1px}
 /* кнопки установки и обновления приложения появляются, только когда есть что предложить */
 #topbar #btnInstall:not(.on),#topbar #btnUpdate:not(.on){display:none}
 /* верхняя панель: ничего не уходит за экран. Ступени f1…f6 включает ui/topbar.js по фактической ширине */
-#topbar.f1 #btnInstall .tbL,#topbar.f1 #btnUpdate .tbL{display:none}
 #topbar{gap:8px;min-width:0}#topbar .btn{flex:none;white-space:nowrap}#topbar .tbSep{flex:none}
 #dbBadge{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}#dbBadge b,#dbBadge span{overflow:hidden;text-overflow:ellipsis}#dbBadge .dot{flex:none}
-#topbar.f2 .brand em,#topbar.f2 #btnPng{display:none}
-#topbar.f3 #btnPal,#topbar.f3 #btnRelayout,#topbar.f3 #dbMeta{display:none}
-#topbar.f4 #btnDemo,#topbar.f4 .tbL2,#topbar.f4 .tbSep{display:none}
+#topbar.f1 .brand em,#topbar.f1 #btnPng{display:none}
+#topbar.f2 #btnPal,#topbar.f2 #btnRelayout,#topbar.f2 #dbMeta{display:none}
+#topbar.f3 #btnDemo,#topbar.f3 .tbL2,#topbar.f3 .tbSep{display:none}
+#topbar.f4 #btnInstall .tbL,#topbar.f4 #btnUpdate .tbL{display:none}
 #topbar.f5 #btnSqlView .tbL,#topbar.f5 #btnFit .tbL{display:none}#topbar.f5{gap:6px;padding:0 10px}#topbar.f5 .btn{padding-left:9px;padding-right:9px}
 #topbar.f6 .brand>div:last-child,#topbar.f6 #btnEd .tbL,#topbar.f6 #btnQb .tbL,#topbar.f6 #btnTbl .tbL{display:none}
 /* уведомления — в углу, не поверх рабочей области */
@@ -5801,8 +5801,8 @@ $('#jpEd').onclick=()=>{const tg=JP.tg[JP.sel];if(!tg)return toast('Выбери
 /* ---- верхняя панель: лишнее сворачивается по ступеням f1…f6, пока всё не поместится. Меряем саму панель, а не окно:
    ширина надписей зависит от шрифтов, а они у всех разные ---- */
 (function(){const bar=$('#topbar'),badge=$('#dbBadge'),N=6;let raf=0;
-  /* пока показан сервер (до f3), строка с базой должна быть видна целиком; дальше хватит начала имени */
-  const over=()=>bar.scrollWidth>bar.clientWidth+1||(badge.offsetParent&&(bar.classList.contains('f3')?badge.offsetWidth<Math.min(110,badge.scrollWidth):badge.scrollWidth>badge.clientWidth+1));
+  /* пока показан сервер (до f2), строка с базой должна быть видна целиком; дальше хватит начала имени */
+  const over=()=>bar.scrollWidth>bar.clientWidth+1||(badge.offsetParent&&(bar.classList.contains('f2')?badge.offsetWidth<Math.min(110,badge.scrollWidth):badge.scrollWidth>badge.clientWidth+1));
   function fit(){for(let k=1;k<=N;k++)bar.classList.remove('f'+k);for(let k=1;k<=N&&over();k++)bar.classList.add('f'+k)}
   const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;fit()})};
   new ResizeObserver(later).observe(bar);

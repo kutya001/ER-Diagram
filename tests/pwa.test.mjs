@@ -151,6 +151,8 @@ test('верхняя панель помещается вместе с кноп�
       });
       assert.deepEqual(out, [], `ширина ${width}, интервал ${spacing}`);
     }
-    if (spacing === '0') assert.ok(await page.evaluate(() => $('#btnInstall .tbL').offsetWidth > 0), 'на широком экране подпись видна');
+    await page.setViewportSize({ width: 2600, height: 768 });
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => $('#topbar').className), '', 'на широком экране ничего не свёрнуто');
   }
 });
