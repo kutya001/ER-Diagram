@@ -4,11 +4,15 @@
   "private": true,
   "description": "ERD Studio — автономный просмотрщик схем MSSQL: граф, ERD, конструктор запросов, SQL-редактор",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
     "test": "npm run check && node --test tests/*.test.mjs"
   },
-  "devDependencies": { "playwright": "1.56.1" }
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
 }
