@@ -6,11 +6,13 @@ function edFormat(src,upper){
     x.kw=x.t==='id'&&ED_KW.has(x.u)&&!(pv&&pv.v==='.')&&!(nx&&nx.v==='.');
     x.out=upper&&x.t==='id'&&!(pv&&pv.v==='.')&&((x.kw&&ED_KWU.has(x.u))||((x.u==='NEXT'||x.u==='FIRST')&&pv&&pv.u==='FETCH')||(x.u==='ROW'&&nx&&nx.t==='id'&&nx.v.toUpperCase()==='ONLY')||(nx&&nx.v==='('&&(ED_FNS[x.u]||ED_KWFN.has(x.u))))?x.u:x.v;
     x.un=(x.v==='-'||x.v==='+')&&(!pv||(pv.t==='op'&&pv.v!==')')||(pv.kw&&!['NULL'].includes(pv.u)))}
-  const IND=ED_IND;let out='',lineInd=0,prev=null,blank=false,needNl=-1,betw=false,fetch=false;
+  const IND=ED_IND;let out='',head=[],lineInd=0,prev=null,blank=false,needNl=-1,betw=false,fetch=false;
   const st=[{type:'top',base:0,cl:'',cs:0,blk:0}];let cur=st[0];
   const atLS=()=>{const i=out.lastIndexOf('\n');return out.length===0||/^[ \t]*$/.test(out.slice(i+1))};
   const nl=lv=>{lv=Math.max(0,lv);if(atLS()){const i=out.lastIndexOf('\n');out=out.slice(0,i+1);if(blank&&out.length&&!out.endsWith('\n\n'))out+='\n'}else{out=out.replace(/[ \t]+$/,'');out+=blank?'\n\n':'\n'}
-    blank=false;out+=IND.repeat(lv);lineInd=lv;prev=null};
+    blank=false;out+=IND.repeat(lv);lineInd=lv;prev=null;
+    /* готовое откладываем: иначе на каждой строке заново просматривался бы весь текст */
+    if(out.length>4000){const i=out.lastIndexOf('\n')-1;if(i>0){head.push(out.slice(0,i));out=out.slice(i)}}};
   const sp=(a,b)=>{if(!a)return false;const bv=b.v,av=a.v;
     if(bv===','||bv===';'||bv===')'||bv==='.'||av==='('||av==='.'||av==='::'||bv==='::')return false;if(a.un)return false;
     if(bv==='('){if(a.t==='id'&&a.kw)return !ED_KWFN.has(a.u);if(a.t==='id'||a.t==='qid'){return !!a.tbl}return a.t!=='op'||av===')'?true:true}
@@ -64,7 +66,7 @@ function edFormat(src,upper){
         if(paren||(prev&&(prev.v===','||prev.v==='='))||(u==='EXECUTE'&&pu==='WITH')||(u==='EXEC'&&pu==='INSERT')){put(x);break}nl(cur.base);put(x);cur.cl='';break;
       case 'FETCH':if(!paren&&!['ROWS','ROW'].includes(pu)&&!(prev&&prev.t==='num')){nl(cur.base);fetch=toks.slice(i+1,i+5).some(t=>t.u==='FROM')}put(x);break;
       default:put(x)}}
-  return out.replace(/[ \t]+$/,'')}
+  return (head.join('')+out).replace(/[ \t]+$/,'')}
 function edSameToks(a,b){const A=edLex(a).filter(t=>t.t!=='ws').map(t=>a.slice(t.s,t.e)),B=edLex(b).filter(t=>t.t!=='ws').map(t=>b.slice(t.s,t.e));if(A.length!==B.length)return false;
   for(let i=0;i<A.length;i++){const x=A[i],y=B[i];if(x===y)continue;if(x.startsWith('--')&&x.trimEnd()===y.trimEnd())continue;if(x.toUpperCase()===y.toUpperCase()&&/^[\p{L}_]/u.test(x))continue;return false}return true}
 function edFormatCmd(){const s=edTa.value;let a=edTa.selectionStart,b=edTa.selectionEnd,whole=a===b;

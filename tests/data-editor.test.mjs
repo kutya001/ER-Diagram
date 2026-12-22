@@ -67,6 +67,15 @@ test('редактор не ругается на верный T-SQL, но ви�
   assert.ok(b.every((l) => l.length === 1), JSON.stringify(b));
 });
 
+test('форматирование длинного скрипта быстрое и не зависит от его длины', async () => {
+  const r = await page.evaluate(() => {
+    const one = "select a.OrderId,(select count(*) from sales.OrderItems i where i.OrderId=a.OrderId) c -- примечание\nfrom sales.Orders a where a.StatusId in (1,2)\n\n\nand a.Total>5;\n";
+    const f1 = edFormat(one, true), t = performance.now(), f = edFormat(one.repeat(1200), true);
+    return { ms: performance.now() - t, same: f === Array(1200).fill(f1).join('\n'), toks: edSameToks(one.repeat(1200), f) };
+  });
+  assert.ok(r.ms < 3000, `${Math.round(r.ms)} мс`); assert.deepEqual([r.same, r.toks], [true, true]);
+});
+
 test('форматирование курсоров и END CATCH;', async () => {
   const f = await page.evaluate(() => {
     const s = 'DECLARE c CURSOR FOR SELECT OrderId FROM sales.Orders; OPEN c; FETCH NEXT FROM c INTO @id; BEGIN TRY SELECT 1; END TRY BEGIN CATCH THROW; END CATCH; -- конец\nSELECT 2';
